@@ -38,6 +38,17 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "viljolos-team",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5f0868c2-d705-40fe-a82c-408252ca65fb"
+      }
     }
   }
 }
