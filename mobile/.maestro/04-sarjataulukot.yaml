@@ -1,0 +1,9 @@
+appId: com.leaplaboratory.pelitilastot
+---
+- launchApp
+- tapOn: "Sarjataulukot"
+- assertVisible: "Liiga"
+- tapOn: "NHL"
+- assertVisible: "Divisioonat"
+- tapOn: "Wild card"
+- assertVisible: "Itäinen konferenssi"

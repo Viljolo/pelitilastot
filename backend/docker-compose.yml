@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    ports:
+      - "4780:4780"
+    environment:
+      PORT: "4780"
+      HOST: "0.0.0.0"
+      MOCK_LIVE: "0"
+      CACHE_DIR: /app/backend/data/cache
+    restart: unless-stopped

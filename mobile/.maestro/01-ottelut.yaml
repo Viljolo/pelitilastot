@@ -1,0 +1,7 @@
+appId: com.leaplaboratory.pelitilastot
+---
+- launchApp
+- assertVisible: "Tulostaulu"
+- assertVisible: "Tänään"
+- assertVisible:
+    id: "tab-ottelut"

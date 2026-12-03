@@ -1,0 +1,8 @@
+{
+  "name": "Tulospalvelu",
+  "shortName": "Tulospalvelu",
+  "locale": "fi-FI",
+  "timeZone": "Europe/Helsinki",
+  "leagues": ["liiga", "nhl"],
+  "phase2Leagues": ["premier-league", "veikkausliiga"]
+}

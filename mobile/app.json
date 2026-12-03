@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Tulostaulu",
+    "slug": "tulostaulu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "tulostaulu",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#010E29",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.leaplaboratory.pelitilastot",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.leaplaboratory.pelitilastot",
+      "adaptiveIcon": {
+        "backgroundColor": "#010E29",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

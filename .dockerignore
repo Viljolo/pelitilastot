@@ -1,0 +1,8 @@
+**/node_modules
+**/.expo
+**/dist
+**/.git
+mobile
+backend/data
+backend/test
+*.md

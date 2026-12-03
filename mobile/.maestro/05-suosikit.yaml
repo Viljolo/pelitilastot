@@ -1,0 +1,14 @@
+appId: com.leaplaboratory.pelitilastot
+---
+- launchApp
+- tapOn:
+    id: "favorite-toggle"
+- tapOn: "Suosikit"
+- assertVisible: "Suosikit"
+- assertVisible:
+    id: "favorite-list"
+- assertVisible: "Poista"
+- stopApp
+- launchApp
+- tapOn: "Suosikit"
+- assertVisible: "Poista"

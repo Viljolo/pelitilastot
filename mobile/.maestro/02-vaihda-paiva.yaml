@@ -1,0 +1,11 @@
+appId: com.leaplaboratory.pelitilastot
+---
+- launchApp
+- tapOn:
+    id: "date-huomenna"
+- assertVisible:
+    id: "selected-date"
+- tapOn:
+    id: "date-eilen"
+- assertVisible:
+    id: "selected-date"

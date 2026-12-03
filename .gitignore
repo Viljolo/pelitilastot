@@ -4,3 +4,22 @@ dist/
 .env
 .env.*
 !.env.example
+.expo
+web-build
+.expo-shared
+*.log
+backend/data
+coverage
+.turbo
+*.tsbuildinfo
+
+# Signing & store credentials: never commit
+*.p8
+*.p12
+*.key
+*.pem
+*.jks
+*.mobileprovision
+credentials.json
+credentials/
+eas.local.json

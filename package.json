@@ -1,0 +1,18 @@
+{
+  "name": "tulospalvelu",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tulospalvelu: mainokseton ja evästeetön live-tulospalvelu (NHL ja Liiga).",
+  "scripts": {
+    "build": "pnpm --filter @tulospalvelu/shared build && pnpm --filter @tulospalvelu/backend build",
+    "test": "pnpm --filter @tulospalvelu/backend test",
+    "typecheck": "pnpm --filter @tulospalvelu/shared build && pnpm --filter @tulospalvelu/backend exec tsc --noEmit -p tsconfig.json && pnpm --dir mobile exec tsc --noEmit",
+    "lint": "pnpm typecheck",
+    "dev:api": "pnpm --filter @tulospalvelu/shared build && pnpm --filter @tulospalvelu/backend dev",
+    "start:api": "pnpm --filter @tulospalvelu/shared build && pnpm --filter @tulospalvelu/backend start",
+    "smoke": "pnpm --filter @tulospalvelu/backend smoke"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

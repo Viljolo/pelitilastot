@@ -1,0 +1,10 @@
+appId: com.leaplaboratory.pelitilastot
+---
+- launchApp
+- tapOn:
+    id: "match-card"
+- assertVisible: "Takaisin"
+- assertVisible: "Maalit"
+- assertVisible: "Jäähyt"
+- tapOn: "Takaisin"
+- assertVisible: "Tulostaulu"
