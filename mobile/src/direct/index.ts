@@ -90,6 +90,13 @@ export function createDirectApi(opts: { fetchJson?: JsonFetcher; storage?: Cache
         return service.player(`${leagueId}:${key}`);
       case 'leaders':
         return service.leaders(leagueId as LeagueId);
+      case 'stats':
+        return service.stats(leagueId as LeagueId, season);
+      case 'intl':
+        if (!leagueId) return service.tournaments();
+        if (key === 'matches') return service.tournamentMatches(leagueId);
+        if (key === 'stats') return service.tournamentStats(leagueId);
+        throw new Error('Tuntematon turnausreitti');
       default:
         throw new Error(`Tuntematon reitti ${pathname}`);
     }

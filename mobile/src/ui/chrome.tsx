@@ -1,7 +1,8 @@
 import { addCalendarDays, dateStripDays, dayChipLabel, formatUpdated, type LeagueFilter, type SeasonOption } from '@tulospalvelu/shared';
 import { createElement } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, type } from '../theme';
+import { SelectButton } from './SelectSheet';
 
 function chipTestId(date: string, today: string): string | undefined {
   if (date === addCalendarDays(today, -1)) return 'date-eilen';
@@ -35,22 +36,31 @@ export function DateSwitch({
           </Pressable>
         ) : null}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <View style={styles.week}>
         {days.map((date) => {
           const selected = date === value;
+          const [, month, day] = date.split('-').map(Number);
+          const label = dayChipLabel(date, today);
+          const weekday = /^\p{L}+ \d/u.test(label) ? label.split(' ')[0] : weekdayShort(date);
+          const isToday = date === today;
           return (
             <Pressable
               key={date}
               testID={chipTestId(date, today)}
               accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
               onPress={() => onChange(date)}
-              style={[styles.day, selected && styles.dayOn]}
+              style={[styles.weekDay, selected && styles.dayOn]}
             >
-              <Text style={[styles.dayText, selected && styles.dayTextOn]}>{dayChipLabel(date, today)}</Text>
+              <Text style={[styles.weekTop, selected && styles.dayTextOn, isToday && !selected && styles.today]}>{isToday ? 'Tänään' : weekday}</Text>
+              <Text style={[styles.weekNum, selected && styles.dayTextOn]}>
+                {day}.{month}.
+              </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
       {Platform.OS === 'web'
         ? createElement('input', {
             type: 'date',
@@ -111,22 +121,22 @@ export function SeasonBar({
 }) {
   if (!seasons.length) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      {seasons.map((season) => {
-        const selected = season.id === value;
-        return (
-          <Pressable
-            key={season.id}
-            accessibilityRole="button"
-            onPress={() => onChange(season.id)}
-            style={[styles.day, selected && styles.dayOn]}
-          >
-            <Text style={[styles.dayText, selected && styles.dayTextOn]}>{season.current ? `${season.label} nyt` : season.label}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={styles.switch}>
+      <SelectButton
+        label="Kausi"
+        value={value || null}
+        options={seasons.map((season) => ({ id: season.id, label: season.label, hint: season.current ? 'nyt' : undefined }))}
+        onChange={(id) => id && onChange(id)}
+        testID="season-select"
+      />
+    </View>
   );
+}
+
+function weekdayShort(ymd: string): string {
+  const [year, month, day] = ymd.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, 12));
+  return new Intl.DateTimeFormat('fi-FI', { weekday: 'short', timeZone: 'UTC' }).format(date).replace('.', '');
 }
 
 export function FilterChip({ on, onPress }: { on: boolean; onPress: () => void }) {
@@ -190,6 +200,11 @@ const styles = StyleSheet.create({
   navBtn: { minHeight: 36, borderRadius: 999, backgroundColor: theme.pill, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   navText: { color: theme.text, fontSize: 14, fontWeight: '700' },
   strip: { gap: 8, paddingVertical: 2 },
+  week: { flexDirection: 'row', gap: 4 },
+  weekDay: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: theme.pill, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  weekTop: { color: theme.faint, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' },
+  weekNum: { color: theme.muted, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  today: { color: theme.ice },
   day: { minHeight: 40, borderRadius: 999, backgroundColor: theme.pill, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   dayOn: { backgroundColor: theme.text },
   dayText: { color: theme.muted, fontSize: 14, fontWeight: '700' },

@@ -37,7 +37,7 @@ export default function FavoritesScreen() {
     : [];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={font.title}>Suosikit</Text>
         <Text style={styles.lead}>Joukkueet pysyvät tässä laitteessa. Ei tiliä, ei pilveä.</Text>

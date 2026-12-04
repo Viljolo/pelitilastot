@@ -123,6 +123,24 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     return service.leaders(leagueId);
   });
 
+  app.get('/v1/stats/:leagueId', async (request) => {
+    const { leagueId } = request.params as { leagueId: LeagueId };
+    const season = (request.query as { season?: string }).season;
+    return service.stats(leagueId, season);
+  });
+
+  app.get('/v1/intl', async () => service.tournaments());
+
+  app.get('/v1/intl/:id/matches', async (request) => {
+    const { id } = request.params as { id: string };
+    return service.tournamentMatches(id);
+  });
+
+  app.get('/v1/intl/:id/stats', async (request) => {
+    const { id } = request.params as { id: string };
+    return service.tournamentStats(id);
+  });
+
   app.get('/v1/player-photo/:leagueId/:playerId', async (request, reply) => {
     const params = request.params as { leagueId: string; playerId: string };
     const raw = decodeURIComponent(params.playerId);

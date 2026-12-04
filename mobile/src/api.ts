@@ -1,4 +1,4 @@
-import type { LeaderBoard, Match, PlayerProfile, SeasonOption, StandingRow, Team, TeamProfile } from '@tulospalvelu/shared';
+import type { LeaderBoard, Match, PlayerProfile, SeasonOption, StandingRow, StatsTable, Team, TeamProfile, Tournament } from '@tulospalvelu/shared';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createDirectApi, type DirectApi } from './direct';
@@ -95,6 +95,23 @@ export function getTeamProfile(
 ): Promise<{ team: TeamProfile; fetchedAt: string; stale: boolean }> {
   const query = season ? `?season=${encodeURIComponent(season)}` : '';
   return getJson(`/v1/teams/${leagueId}/${encodeURIComponent(teamKey)}${query}`);
+}
+
+export function getStats(leagueId: string, season?: string): Promise<{ table: StatsTable; fetchedAt: string; stale: boolean }> {
+  const query = season ? `?season=${encodeURIComponent(season)}` : '';
+  return getJson(`/v1/stats/${leagueId}${query}`);
+}
+
+export function getTournaments(): Promise<{ tournaments: Tournament[]; fetchedAt: string }> {
+  return getJson('/v1/intl');
+}
+
+export function getTournamentMatches(id: string): Promise<{ matches: Match[]; teams: Team[]; fetchedAt: string; stale: boolean }> {
+  return getJson(`/v1/intl/${encodeURIComponent(id)}/matches`);
+}
+
+export function getTournamentStats(id: string): Promise<{ table: StatsTable; fetchedAt: string; stale: boolean }> {
+  return getJson(`/v1/intl/${encodeURIComponent(id)}/stats`);
 }
 
 export function getMatch(leagueId: string, matchKey: string): Promise<DetailResponse> {

@@ -13,7 +13,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMatches } from '../../api';
 import { useFavorites } from '../../favorites';
-import { matchPath, teamPath } from '../../links';
+import { matchPath } from '../../links';
 import { theme, type as font } from '../../theme';
 import { DateSwitch, FilterChip, LeagueFilter, LoadingBlock, SectionLabel, StatusBlock, UpdatedLine, WarningLine } from '../../ui/chrome';
 import { MatchCard } from '../../ui/MatchCard';
@@ -42,7 +42,7 @@ export default function MatchesScreen() {
   const showRest = !liveOnly;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -91,7 +91,6 @@ export default function MatchesScreen() {
                 favorite={favorites.has}
                 onToggle={favorites.toggle}
                 onPress={() => openMatch(match)}
-                onOpenTeam={(teamId) => router.push(teamPath(teamId))}
               />
             ))}
           </View>
@@ -107,7 +106,6 @@ export default function MatchesScreen() {
                 favorite={favorites.has}
                 onToggle={favorites.toggle}
                 onPress={() => openMatch(match)}
-                onOpenTeam={(teamId) => router.push(teamPath(teamId))}
               />
             ))}
           </View>
@@ -124,7 +122,6 @@ export default function MatchesScreen() {
                     favorite={favorites.has}
                     onToggle={favorites.toggle}
                     onPress={() => openMatch(match)}
-                    onOpenTeam={(teamId) => router.push(teamPath(teamId))}
                   />
                 ))}
               </View>

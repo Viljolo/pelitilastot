@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { buildApp } from '../src/app.js';
 import type { JsonFetcher } from '../src/http.js';
@@ -57,7 +57,14 @@ describe('HTTP API', () => {
     await server.close();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('returns normalized matches, proxy logos and simulated live games', async () => {
+    // Simulated games only appear on "today", so pin the clock to the fixture date.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T16:00:00Z'));
     const server = await app();
     const response = await server.inject({ method: 'GET', url: '/v1/matches?date=2026-12-03&mock=live' });
     expect(response.statusCode).toBe(200);

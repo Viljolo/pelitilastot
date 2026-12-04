@@ -82,6 +82,9 @@ export interface Match {
   stage?: Stage;
   events?: MatchEvent[];
   shots?: { home: number; away: number };
+  /** Tournament label when the game is not a normal league game (e.g. Olympics). */
+  competition?: string;
+  boxscore?: BoxScore;
   sourceUpdatedAt: string;
   stale: boolean;
   simulated?: boolean;
@@ -125,6 +128,107 @@ export type MatchEvent =
     };
 
 export type RosterGroup = 'forward' | 'defense' | 'goalie';
+
+export interface BoxSkater {
+  playerId: string;
+  name: string;
+  number: number | null;
+  group: RosterGroup;
+  nationality: string | null;
+  goals: number;
+  assists: number;
+  points: number;
+  plusMinus: number | null;
+  penaltyMinutes: number | null;
+  shots: number | null;
+  toiSeconds: number | null;
+}
+
+export interface BoxGoalie {
+  playerId: string;
+  name: string;
+  number: number | null;
+  nationality: string | null;
+  saves: number | null;
+  shotsAgainst: number | null;
+  goalsAgainst: number | null;
+  savePct: number | null;
+  toiSeconds: number | null;
+}
+
+export interface BoxTeam {
+  teamId: string;
+  skaters: BoxSkater[];
+  goalies: BoxGoalie[];
+}
+
+export interface BoxScore {
+  home: BoxTeam;
+  away: BoxTeam;
+  /** True when only lineup + goals/assists/penalties are known (no TOI/shots per player). */
+  partial: boolean;
+}
+
+export interface SkaterStatRow {
+  playerId: string;
+  name: string;
+  teamId: string | null;
+  teamName: string;
+  teamAbbrev: string;
+  group: 'forward' | 'defense';
+  positionCode: string;
+  nationality: string | null;
+  gamesPlayed: number;
+  goals: number;
+  assists: number;
+  points: number;
+  plusMinus: number | null;
+  penaltyMinutes: number | null;
+  shots: number | null;
+  shootingPct: number | null;
+  powerPlayGoals: number | null;
+  toiPerGame: number | null;
+  faceoffPct: number | null;
+  pointsPerGame: number | null;
+}
+
+export interface GoalieStatRow {
+  playerId: string;
+  name: string;
+  teamId: string | null;
+  teamName: string;
+  teamAbbrev: string;
+  nationality: string | null;
+  gamesPlayed: number;
+  wins: number | null;
+  losses: number | null;
+  otLosses: number | null;
+  savePct: number | null;
+  goalsAgainstAverage: number | null;
+  shutouts: number | null;
+  saves: number | null;
+  shotsAgainst: number | null;
+  goalsAgainst: number | null;
+}
+
+export interface StatsTable {
+  /** League id, or `intl:<tournament>` for international tournaments. */
+  scope: string;
+  title: string;
+  season: string | null;
+  skaters: SkaterStatRow[];
+  goalies: GoalieStatRow[];
+  note: string | null;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  shortName: string;
+  start: string;
+  end: string;
+  note: string;
+}
 
 export interface SkaterLine {
   kind: 'skater';
@@ -274,6 +378,7 @@ export interface SportAdapter {
   getLeaders(): Promise<LeaderBoard>;
   getTeamProfile(teamId: string, season?: string): Promise<TeamProfile>;
   listSeasons(): Promise<SeasonOption[]>;
+  getStatsTable?(season?: string): Promise<StatsTable>;
 }
 
 export interface SeasonOption {

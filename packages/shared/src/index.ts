@@ -6,3 +6,4 @@ export * from './sort.js';
 export * from './board.js';
 export * from './stats.js';
 export * from './seasons.js';
+export * from './statTable.js';

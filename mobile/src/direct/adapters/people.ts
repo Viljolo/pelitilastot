@@ -33,7 +33,7 @@ export function goalieLine(raw: Record<string, unknown> | undefined): GoalieLine
     gamesPlayed: games ?? 0,
     wins: numOrNull(raw.wins),
     losses: numOrNull(raw.losses),
-    otLosses: numOrNull(raw.otLosses),
+    otLosses: numOrNull(raw.otLosses ?? raw.overtimeLosses),
     savePct: normalizeSavePct(save),
     goalsAgainstAverage: gaa,
     shutouts: numOrNull(raw.shutouts ?? raw.shutOut),

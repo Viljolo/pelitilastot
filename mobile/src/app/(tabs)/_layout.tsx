@@ -50,9 +50,17 @@ export default function TabLayout() {
       <Tabs.Screen
         name="standings"
         options={{
-          title: 'Sarjataulukot',
+          title: 'Sarjat',
           tabBarButtonTestID: 'tab-sarjataulukot',
           tabBarIcon: ({ color }) => <Ionicons name="podium-outline" color={tint(color)} size={20} />,
+        }}
+      />
+      <Tabs.Screen
+        name="stats"
+        options={{
+          title: 'Tilastot',
+          tabBarButtonTestID: 'tab-tilastot',
+          tabBarIcon: ({ color }) => <Ionicons name="stats-chart-outline" color={tint(color)} size={20} />,
         }}
       />
       <Tabs.Screen

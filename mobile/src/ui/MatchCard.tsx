@@ -1,6 +1,6 @@
-import { clockLabel, LEAGUES, matchCardView, type Match, type Team } from '@tulospalvelu/shared';
-import { useEffect, useRef, useState } from 'react';
+import { clockLabel, formatFinnishDate, helsinkiYmd, LEAGUES, matchCardView, type Match, type Team } from '@tulospalvelu/shared';
 import { Image } from 'expo-image';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { logoUri } from '../api';
 import { theme, type } from '../theme';
@@ -20,14 +20,14 @@ function LiveDot() {
   return <Animated.View style={[styles.dot, { opacity }]} />;
 }
 
-function Badge({ team }: { team?: Team }) {
+export function TeamBadge({ team, size = 30 }: { team?: Team; size?: number }) {
   const letters = (team?.abbrev || team?.shortName || team?.name || '?').slice(0, 3).toUpperCase();
   const uri = logoUri(team?.logoUrl);
   const [failed, setFailed] = useState(false);
   return (
-    <View style={styles.crest}>
+    <View style={[styles.crest, { width: size, height: size, borderRadius: size / 2 }]}>
       {uri && !failed ? (
-        <Image source={{ uri }} style={styles.logo} contentFit="contain" onError={() => setFailed(true)} />
+        <Image source={{ uri }} style={{ width: size - 6, height: size - 6 }} contentFit="contain" onError={() => setFailed(true)} />
       ) : (
         <Text style={styles.badgeText}>{letters}</Text>
       )}
@@ -35,64 +35,75 @@ function Badge({ team }: { team?: Team }) {
   );
 }
 
+/** The whole card opens the match. Only the star is a separate button. */
 export function MatchCard({
   match,
   favorite,
   onToggle,
   onPress,
-  onOpenTeam,
+  showDate = false,
 }: {
   match: Match;
   favorite: (teamId: string) => boolean;
   onToggle: (teamId: string) => void;
   onPress: () => void;
-  onOpenTeam?: (teamId: string) => void;
+  showDate?: boolean;
 }) {
   const view = matchCardView(match);
-  const league = LEAGUES[match.leagueId]?.name ?? match.leagueId;
+  const league = match.competition ?? LEAGUES[match.leagueId]?.name ?? match.leagueId;
+  const final = match.status === 'finished';
+  const homeWon = final && (match.home.score ?? 0) > (match.away.score ?? 0);
+  const awayWon = final && (match.away.score ?? 0) > (match.home.score ?? 0);
   return (
-    <View style={[styles.card, view.live && styles.cardLive]} testID="match-card">
-      <Pressable accessibilityRole="button" onPress={onPress}>
-        <View style={styles.metaRow}>
-          <Text style={styles.league}>
-            {league}
-            {match.simulated ? ' · simulaatio' : ''}
-          </Text>
-          <View style={styles.stateWrap}>
-            {match.status === 'live' ? <LiveDot /> : null}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${match.awayTeam?.name ?? 'Vieras'} ${view.awayScore} – ${match.homeTeam?.name ?? 'Koti'} ${view.homeScore}. Avaa ottelu`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, view.live && styles.cardLive, pressed && styles.pressed]}
+      testID="match-card"
+    >
+      <View style={styles.metaRow}>
+        <Text style={styles.league} numberOfLines={1}>
+          {league}
+          {showDate ? ` · ${formatFinnishDate(helsinkiYmd(new Date(match.startUtc)))}` : ''}
+          {match.simulated ? ' · simulaatio' : ''}
+        </Text>
+        <View style={styles.stateWrap}>
+          {match.status === 'live' ? <LiveDot /> : null}
+          {view.badge ? (
             <Text testID="match-status" style={[styles.badge, view.live && styles.badgeLive]}>
               {view.badge}
             </Text>
-            <Text testID="match-clock" style={[styles.state, view.live && styles.stateLive]}>
-              {view.clock || clockLabel(match)}
-            </Text>
-          </View>
+          ) : null}
+          <Text testID="match-clock" style={[styles.state, view.live && styles.stateLive]}>
+            {view.clock || clockLabel(match)}
+          </Text>
         </View>
-      </Pressable>
+      </View>
       <TeamRow
         team={match.awayTeam}
         score={view.awayScore}
         scoreId="match-score-away"
+        winner={awayWon}
+        dim={homeWon}
         favorite={match.awayTeam ? favorite(match.awayTeam.id) : false}
         onToggle={() => match.awayTeam && onToggle(match.awayTeam.id)}
-        onOpen={() => (match.awayTeam && onOpenTeam ? onOpenTeam(match.awayTeam.id) : onPress())}
-        onPress={onPress}
       />
       <TeamRow
         team={match.homeTeam}
         score={view.homeScore}
         scoreId="match-score-home"
+        winner={homeWon}
+        dim={awayWon}
         favorite={match.homeTeam ? favorite(match.homeTeam.id) : false}
         onToggle={() => match.homeTeam && onToggle(match.homeTeam.id)}
-        onOpen={() => (match.homeTeam && onOpenTeam ? onOpenTeam(match.homeTeam.id) : onPress())}
-        onPress={onPress}
       />
       {match.venue ? (
-        <Pressable accessibilityRole="button" onPress={onPress}>
-          <Text style={styles.venue}>{match.venue}</Text>
-        </Pressable>
+        <Text style={styles.venue} numberOfLines={1}>
+          {match.venue}
+        </Text>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -100,49 +111,39 @@ function TeamRow({
   team,
   score,
   scoreId,
+  winner,
+  dim,
   favorite,
   onToggle,
-  onOpen,
-  onPress,
 }: {
   team?: Team;
   score: string;
   scoreId: string;
+  winner: boolean;
+  dim: boolean;
   favorite: boolean;
   onToggle: () => void;
-  onOpen: () => void;
-  onPress: () => void;
 }) {
   return (
     <View style={styles.teamRow}>
-      <Pressable accessibilityRole="button" onPress={onOpen} style={styles.teamHit}>
-        <Badge team={team} />
-        <Text style={styles.teamName} numberOfLines={1}>
-          {team?.name ?? 'Joukkue'}
-        </Text>
+      <TeamBadge team={team} />
+      <Text style={[styles.teamName, dim && styles.dim, winner && styles.win]} numberOfLines={1}>
+        {team?.name ?? 'Joukkue'}
+      </Text>
+      <Text testID={scoreId} style={[type.score, dim && styles.dim]}>
+        {score}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${favorite ? 'Poista suosikeista' : 'Lisää suosikkeihin'} ${team?.name ?? 'joukkue'}`}
+        hitSlop={10}
+        onPress={onToggle}
+        testID="favorite-toggle"
+        style={styles.star}
+      >
+        <Text style={[styles.starText, favorite && styles.starOn]}>{favorite ? '★' : '☆'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={onPress} style={styles.scoreHit}>
-        <Text testID={scoreId} style={type.score}>
-          {score}
-        </Text>
-      </Pressable>
-      <StarButton name={team?.name} on={favorite} onPress={onToggle} />
     </View>
-  );
-}
-
-function StarButton({ name, on, onPress }: { name?: string; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${on ? 'Poista suosikeista' : 'Lisää suosikkeihin'} ${name ?? 'joukkue'}`}
-      hitSlop={8}
-      onPress={onPress}
-      testID="favorite-toggle"
-      style={styles.star}
-    >
-      <Text style={[styles.starText, on && styles.starOn]}>{on ? '★' : '☆'}</Text>
-    </Pressable>
   );
 }
 
@@ -155,11 +156,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 12,
     paddingBottom: 10,
-    gap: 8,
+    gap: 6,
   },
   cardLive: { backgroundColor: theme.cardLive, borderColor: '#5A2A24' },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  league: { color: theme.ice, fontSize: 14, fontWeight: '700', flex: 1 },
+  pressed: { opacity: 0.85 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 2 },
+  league: { color: theme.ice, fontSize: 13, fontWeight: '700', flex: 1 },
   stateWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   badge: {
     color: theme.muted,
@@ -177,23 +179,14 @@ const styles = StyleSheet.create({
   state: { ...type.meta, color: theme.muted },
   stateLive: { color: theme.live },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.live },
-  teamRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
-  teamHit: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  scoreHit: { minWidth: 36, alignItems: 'flex-end' },
+  teamRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   teamName: { ...type.body, flex: 1 },
-  crest: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#0C121A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  badgeText: { color: theme.ice, fontSize: 11, fontWeight: '800' },
-  logo: { width: 26, height: 26 },
-  star: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  starText: { color: theme.faint, fontSize: 20 },
+  win: { fontWeight: '800' },
+  dim: { color: theme.muted },
+  crest: { backgroundColor: '#0C121A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  badgeText: { color: theme.ice, fontSize: 10, fontWeight: '800' },
+  star: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center' },
+  starText: { color: theme.faint, fontSize: 19 },
   starOn: { color: theme.gold },
-  venue: { color: theme.faint, fontSize: 14 },
+  venue: { color: theme.faint, fontSize: 13, marginTop: 2 },
 });

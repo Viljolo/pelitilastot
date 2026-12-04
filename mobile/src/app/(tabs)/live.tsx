@@ -40,7 +40,7 @@ export default function LiveScreen() {
     query.data?.next ?? tomorrow.data?.matches.find((match) => match.status === 'scheduled' || match.status === 'live');
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => {

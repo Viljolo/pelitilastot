@@ -14,6 +14,8 @@ import {
   type StandingRow,
   type Strength,
   type Team,
+  type StatsTable,
+  type Tournament,
 } from '@tulospalvelu/shared';
 import type { TtlCache } from '../cache.js';
 import type { JsonFetcher } from '../http.js';
@@ -38,6 +40,17 @@ import {
   parseNhlSeasonCatalog,
   parseNhlTeamSchedule,
 } from './nhlPeople.js';
+import {
+  aggregateBoxscores,
+  isNationalTeamGame,
+  nationalTeamName,
+  NHL_TOURNAMENTS,
+  nhlCompetitionOf,
+  nhlStatsReportUrl,
+  parseNhlBoxscore,
+  parseNhlStatsTable,
+  statsPageRows,
+} from './nhlStats.js';
 
 const NHL_ORIGIN = 'https://api-web.nhle.com/v1';
 
@@ -110,12 +123,13 @@ function strengthOf(strength: unknown, modifier: unknown, periodKind: PeriodKind
 function teamFrom(
   side: Record<string, unknown> | undefined,
   directory: NameDirectory,
+  national = false,
 ): { team: Team; abbrev: string } | undefined {
   if (!side) return undefined;
   const abbrev = text(side.abbrev) || text(side.teamAbbrev);
   if (!abbrev) return undefined;
-  const known = directory[abbrev];
-  const shortName = text(side.commonName) || text(side.name) || known?.shortName || abbrev;
+  const known = national ? undefined : directory[abbrev];
+  const shortName = national ? nationalTeamName(abbrev) : text(side.commonName) || text(side.name) || known?.shortName || abbrev;
   const name = known?.name || shortName;
   return {
     abbrev,
@@ -125,7 +139,7 @@ function teamFrom(
       name,
       shortName,
       abbrev,
-      logoUrl: `/v1/logo/nhl/${abbrev}`,
+      logoUrl: national ? `https://assets.nhle.com/logos/ntl/svg/${abbrev}_light.svg` : `/v1/logo/nhl/${abbrev}`,
     },
   };
 }
@@ -221,8 +235,9 @@ export function parseNhlScorePayload(
     const startUtc = text(game.startTimeUTC);
     if (!startUtc || helsinkiYmd(new Date(startUtc)) !== opts.helsinkiDate) continue;
     const status = statusOf(game);
-    const home = teamFrom(asRecord(game.homeTeam), names);
-    const away = teamFrom(asRecord(game.awayTeam), names);
+    const national = isNationalTeamGame(game.gameType);
+    const home = teamFrom(asRecord(game.homeTeam), names, national);
+    const away = teamFrom(asRecord(game.awayTeam), names, national);
     if (!home || !away) continue;
     const started = status === 'live' || status === 'intermission' || status === 'finished';
     const { events, periods } = goalEvents(game.goals, home.abbrev, away.abbrev);
@@ -242,6 +257,7 @@ export function parseNhlScorePayload(
       outcome: status === 'finished' ? outcomeOf(asRecord(game.gameOutcome)?.lastPeriodType) : undefined,
       venue: text(asRecord(game.venue)?.default) || text(game.venue) || undefined,
       stage: stageOf(game.gameType),
+      competition: nhlCompetitionOf(game.gameType),
       events: events.length ? events : undefined,
       shots: shotsOf(asRecord(game.homeTeam), asRecord(game.awayTeam)),
       sourceUpdatedAt: opts.fetchedAt,
@@ -318,8 +334,9 @@ export function parseNhlStandingsPayload(payload: unknown): { rows: StandingRow[
 export function parseNhlLanding(payload: unknown, fetchedAt: string, names: NameDirectory = {}): Match {
   const game = asRecord(payload);
   if (!game || game.id == null) throw new Error('NHL-ottelun tiedot puuttuivat');
-  const home = teamFrom(asRecord(game.homeTeam), names);
-  const away = teamFrom(asRecord(game.awayTeam), names);
+  const national = isNationalTeamGame(game.gameType);
+  const home = teamFrom(asRecord(game.homeTeam), names, national);
+  const away = teamFrom(asRecord(game.awayTeam), names, national);
   if (!home || !away) throw new Error('NHL-ottelun joukkueet puuttuivat');
   const status = statusOf(game);
   const summary = asRecord(game.summary);
@@ -353,6 +370,7 @@ export function parseNhlLanding(payload: unknown, fetchedAt: string, names: Name
         : undefined,
     venue: text(game.venue) || undefined,
     stage: stageOf(game.gameType),
+    competition: nhlCompetitionOf(game.gameType),
     events: [...goals, ...penalties].sort(compareEvents),
     shots: shotsOf(asRecord(game.homeTeam), asRecord(game.awayTeam)),
     sourceUpdatedAt: fetchedAt,
@@ -437,8 +455,53 @@ export function createNhlAdapter(deps: {
   cache: TtlCache;
   logos: LogoStore;
   now?: () => Date;
-}): SportAdapter {
+}): NhlAdapter {
   const now = deps.now ?? (() => new Date());
+
+  async function pagedReport(report: Parameters<typeof nhlStatsReportUrl>[0], seasonId: string, gameTypeId: number) {
+    const first = statsPageRows(await deps.fetchJson(nhlStatsReportUrl(report, seasonId, gameTypeId, 0)));
+    const pages: number[] = [];
+    for (let start = first.rows.length; start < first.total && first.rows.length > 0; start += first.rows.length) pages.push(start);
+    const rest: Record<string, unknown>[][] = [];
+    let cursor = 0;
+    async function worker() {
+      while (cursor < pages.length) {
+        const index = cursor;
+        cursor += 1;
+        const start = pages[index] ?? 0;
+        rest[index] = statsPageRows(await deps.fetchJson(nhlStatsReportUrl(report, seasonId, gameTypeId, start))).rows;
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    return [...first.rows, ...rest.flat()];
+  }
+
+  async function tournamentMatches(tournament: (typeof NHL_TOURNAMENTS)[number]) {
+    const dates: string[] = [];
+    for (let day = new Date(`${tournament.start}T12:00:00Z`); day <= new Date(`${tournament.end}T12:00:00Z`); day = new Date(day.getTime() + 86_400_000)) {
+      dates.push(day.toISOString().slice(0, 10));
+    }
+    dates.push(new Date(new Date(`${tournament.end}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10));
+    const all: Match[] = [];
+    let cursor = 0;
+    async function worker() {
+      while (cursor < dates.length) {
+        const date = dates[cursor] ?? '';
+        cursor += 1;
+        try {
+          all.push(...(await adapter.getGamesByDate(date)));
+        } catch {
+          continue;
+        }
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    const label = nhlCompetitionOf(tournament.gameType);
+    const seen = new Set<string>();
+    return all
+      .filter((match) => match.competition === label && !seen.has(match.id) && seen.add(match.id))
+      .sort((a, b) => a.startUtc.localeCompare(b.startUtc));
+  }
 
   async function loadSeasonCatalog() {
     const loaded = await deps.cache.getOrLoad('nhl:season-catalog', () => 6 * 60 * 60 * 1000, async () =>
@@ -481,7 +544,7 @@ export function createNhlAdapter(deps: {
     }).then((result) => ({ ...result, value: result.value, fetchedAt: result.stale ? result.fetchedAt : fetchedAt, stale: result.stale, sourceFetchedAt: result.fetchedAt }));
   }
 
-  return {
+  const adapter: NhlAdapter = {
     id: 'nhl',
     sport: 'ice-hockey',
     async getTeams() {
@@ -542,7 +605,9 @@ export function createNhlAdapter(deps: {
         rememberSide(deps.logos, asRecord(landing)?.awayTeam);
         const fetchedAt = now().toISOString();
         const match = parseNhlLanding(landing, fetchedAt, names);
-        return box ? applyNhlBoxscore(match, box) : match;
+        if (!box) return match;
+        const boxscore = parseNhlBoxscore(box, match, isNationalTeamGame(asRecord(landing)?.gameType));
+        return { ...applyNhlBoxscore(match, box), ...(boxscore ? { boxscore } : {}) };
       });
       return { ...loaded.value, stale: loaded.stale, sourceUpdatedAt: loaded.fetchedAt };
     },
@@ -598,5 +663,80 @@ export function createNhlAdapter(deps: {
       });
       return loaded.value;
     },
+    async getStatsTable(season?: string) {
+      const current = nhlSeasonId(now());
+      const selected = season || current;
+      const finished = selected !== current;
+      const loaded = await deps.cache.getOrLoad(`nhl:stats:${selected}`, () => seasonCacheTtl(finished, 15 * 60_000), async () => {
+        const [skaters, skaterBios, goalies, goalieBios, standings] = await Promise.all([
+          pagedReport('skater/summary', selected, 2),
+          pagedReport('skater/bios', selected, 2),
+          pagedReport('goalie/summary', selected, 2),
+          pagedReport('goalie/bios', selected, 2),
+          loadSeasonTable(finished ? selected : undefined).catch(() => undefined),
+        ]);
+        const teamNames: Record<string, string> = {};
+        for (const team of standings?.value.teams ?? []) if (team.abbrev) teamNames[team.abbrev] = team.name;
+        return parseNhlStatsTable({
+          skaters,
+          skaterBios,
+          goalies,
+          goalieBios,
+          teamNames,
+          seasonLabel: `${selected.slice(0, 4)}-${selected.slice(6)}`,
+        });
+      });
+      return loaded.value;
+    },
+    async listTournaments() {
+      return NHL_TOURNAMENTS.map(({ gameType: _type, seasonId: _season, ...tournament }) => tournament);
+    },
+    async getTournamentMatches(id: string) {
+      const tournament = NHL_TOURNAMENTS.find((item) => item.id === id);
+      if (!tournament) throw new Error('Turnausta ei löydy');
+      const finished = new Date(`${tournament.end}T23:59:59Z`).getTime() + 86_400_000 < now().getTime();
+      const loaded = await deps.cache.getOrLoad(`nhl:tournament:${id}:matches`, () => seasonCacheTtl(finished, 5 * 60_000), () =>
+        tournamentMatches(tournament),
+      );
+      return loaded.value;
+    },
+    async getTournamentStats(id: string) {
+      const tournament = NHL_TOURNAMENTS.find((item) => item.id === id);
+      if (!tournament) throw new Error('Turnausta ei löydy');
+      const finished = new Date(`${tournament.end}T23:59:59Z`).getTime() + 86_400_000 < now().getTime();
+      const loaded = await deps.cache.getOrLoad(`nhl:tournament:${id}:stats`, () => seasonCacheTtl(finished, 5 * 60_000), async () => {
+        const matches = (await adapter.getTournamentMatches(id)).filter((match) => match.status === 'finished' || match.status === 'live' || match.status === 'intermission');
+        const played: Match[] = [];
+        const boxes: NonNullable<Match['boxscore']>[] = [];
+        let cursor = 0;
+        async function worker() {
+          while (cursor < matches.length) {
+            const match = matches[cursor];
+            cursor += 1;
+            if (!match) continue;
+            try {
+              const detail = await adapter.getGameDetail(match.id);
+              if (detail.boxscore) {
+                played.push(detail);
+                boxes.push(detail.boxscore);
+              }
+            } catch {
+              continue;
+            }
+          }
+        }
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        return aggregateBoxscores(boxes, tournament, played);
+      });
+      return loaded.value;
+    },
   };
+  return adapter;
 }
+
+export type NhlAdapter = SportAdapter & {
+  getStatsTable(season?: string): Promise<StatsTable>;
+  listTournaments(): Promise<Tournament[]>;
+  getTournamentMatches(id: string): Promise<Match[]>;
+  getTournamentStats(id: string): Promise<StatsTable>;
+};

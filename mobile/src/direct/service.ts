@@ -35,8 +35,9 @@ const ENABLED: LeagueId[] = ['liiga', 'nhl', 'premier-league', 'veikkausliiga'];
 
 export function createService(deps: { fetchJson: JsonFetcher; cache: TtlCache; logos: LogoStore; now?: () => Date }) {
   const now = deps.now ?? (() => new Date());
+  const nhl = createNhlAdapter(deps);
   const adapters: Record<LeagueId, SportAdapter> = {
-    nhl: createNhlAdapter(deps),
+    nhl,
     liiga: createLiigaAdapter(deps),
     'premier-league': createPremierLeagueAdapter(),
     veikkausliiga: createVeikkausliigaAdapter(),
@@ -208,6 +209,36 @@ export function createService(deps: { fetchJson: JsonFetcher; cache: TtlCache; l
       } catch (error) {
         if (error instanceof Phase2Error || error instanceof HttpError) throw error;
         throw new HttpError(404, 'Joukkuetta ei löydy.');
+      }
+    },
+    async stats(leagueId: LeagueId, season?: string) {
+      const adapter = adapters[leagueId];
+      if (!adapter?.getStatsTable) throw new HttpError(404, 'Tilastoja ei löydy.');
+      try {
+        const table = await adapter.getStatsTable(season);
+        return { table, fetchedAt: now().toISOString(), stale: false };
+      } catch (error) {
+        if (error instanceof Phase2Error) throw error;
+        throw new HttpError(502, 'Tilastoja ei saatu juuri nyt.');
+      }
+    },
+    async tournaments() {
+      return { tournaments: await nhl.listTournaments(), fetchedAt: now().toISOString() };
+    },
+    async tournamentMatches(id: string) {
+      try {
+        const matches = await nhl.getTournamentMatches(id);
+        return { matches, teams: teamsOf(matches), fetchedAt: now().toISOString(), stale: false };
+      } catch {
+        throw new HttpError(502, 'Turnauksen otteluita ei saatu juuri nyt.');
+      }
+    },
+    async tournamentStats(id: string) {
+      try {
+        const table = await nhl.getTournamentStats(id);
+        return { table, fetchedAt: now().toISOString(), stale: false };
+      } catch {
+        throw new HttpError(502, 'Turnauksen tilastoja ei saatu juuri nyt.');
       }
     },
     async warmLogos(leagueId: LeagueId) {

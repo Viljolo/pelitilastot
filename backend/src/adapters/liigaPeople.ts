@@ -70,25 +70,29 @@ export function parseLiigaPlayer(payload: unknown, playerId: string): { profile:
   const goalie = isGoaliePosition(position);
   const historical = asRecord(root.historical) ?? {};
   const seasons: PlayerSeasonLine[] = [];
+  const regularLines: StatLine[] = [];
+  const teamList = asRecord(root.teamList) ?? {};
   for (const bucket of ['regular', 'playoffs'] as const) {
     const rows = Array.isArray(historical[bucket]) ? historical[bucket] : [];
     for (const item of rows) {
       const row = asRecord(item);
       if (!row) continue;
+      if (num(row.playedGames ?? row.games) <= 0) continue;
       const stats = statLineFor(liigaStatRaw(row, goalie), goalie);
       if (!stats) continue;
-      const slug = text(current?.slug);
+      const slug = text(teamList[text(row.teamName)]) || text(asRecord(teams[String(num(row.season))])?.slug);
+      if (bucket === 'regular') regularLines.push(stats);
       seasons.push({
         season: seasonLabelFromSpan(num(row.season)),
-        league: text(row.leagueName) || (bucket === 'playoffs' ? 'Pudotuspelit' : 'Liiga'),
+        league: bucket === 'playoffs' ? `${text(row.leagueName) || 'Liiga'}, pudotuspelit` : text(row.leagueName) || 'Liiga',
         teamName: text(row.teamName) || text(current?.teamName),
         teamId: slug ? `liiga:${slug}` : undefined,
         stats,
       });
     }
   }
-  seasons.sort((a, b) => b.season.localeCompare(a.season));
-  const currentSeason = seasons.find((item) => item.league === 'Liiga') ?? seasons[0] ?? null;
+  seasons.sort((a, b) => b.season.localeCompare(a.season) || Number(a.league.includes('pudotuspelit')) - Number(b.league.includes('pudotuspelit')));
+  const currentSeason = seasons.find((item) => !item.league.includes('pudotuspelit')) ?? seasons[0] ?? null;
   const image = text(current?.imageUrl);
   const slug = text(current?.slug);
   return {
@@ -109,7 +113,7 @@ export function parseLiigaPlayer(payload: unknown, playerId: string): { profile:
       teamName: text(current?.teamName) || null,
       headshotUrl: image ? `/v1/player-photo/liiga/${playerId}` : null,
       season: currentSeason?.stats ?? null,
-      career: goalie ? null : sumSkater(seasons.filter((item) => item.league === 'Liiga').map((item) => item.stats)),
+      career: goalie ? null : sumSkater(regularLines),
       seasons,
     },
   };

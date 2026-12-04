@@ -15,6 +15,8 @@ import {
   type StandingRow,
   type Strength,
   type Team,
+  type GoalieStatRow,
+  type StatsTable,
 } from '@tulospalvelu/shared';
 import type { TtlCache } from '../cache.js';
 import type { JsonFetcher } from '../http.js';
@@ -30,6 +32,16 @@ import {
   parseLiigaRoster,
   parseLiigaTeamSeasons,
 } from './liigaPeople.js';
+import {
+  goalieStatLine,
+  liigaGoalieLeaders,
+  liigaGoaliesFromList,
+  liigaGoalStatsUrl,
+  liigaStatsTable,
+  parseLiigaBoxscore,
+  parseLiigaGoalieRow,
+  parseLiigaSkaterRows,
+} from './liigaStats.js';
 
 const LIIGA_ORIGIN = 'https://liiga.fi/api/v2';
 
@@ -453,7 +465,7 @@ export function createLiigaAdapter(deps: {
   cache: TtlCache;
   logos: LogoStore;
   now?: () => Date;
-}): SportAdapter {
+}): SportAdapter & { getStatsTable(season?: string): Promise<StatsTable> } {
   const now = deps.now ?? (() => new Date());
 
   function seasonOf(date?: string) {
@@ -468,6 +480,38 @@ export function createLiigaAdapter(deps: {
       for (const row of Array.isArray(root?.season) ? root.season : []) rememberTeam(deps.logos, row);
       return parseLiigaStandingsPayload(payload);
     });
+  }
+
+  async function loadStatsTable(season: number): Promise<StatsTable> {
+    const finished = season < seasonOf();
+    const loaded = await deps.cache.getOrLoad(`liiga:stats:${season}`, () => seasonCacheTtl(finished, 15 * 60_000), async () => {
+      const [summed, goalStats, standings] = await Promise.all([
+        deps.fetchJson(liigaSummedStatsUrl(season)),
+        deps.fetchJson(liigaGoalStatsUrl(season)).catch(() => []),
+        loadStandings(season).catch(() => undefined),
+      ]);
+      const teams = standings?.value.teams ?? [];
+      const skaters = parseLiigaSkaterRows(summed, teams);
+      const goalieRows = liigaGoaliesFromList(goalStats);
+      const goalies: GoalieStatRow[] = [];
+      let cursor = 0;
+      async function worker() {
+        while (cursor < goalieRows.length) {
+          const row = goalieRows[cursor];
+          cursor += 1;
+          if (!row) continue;
+          try {
+            const info = await deps.fetchJson(liigaPlayerUrl(String(row.playerId)));
+            goalies.push(parseLiigaGoalieRow(row, info, season, teams));
+          } catch {
+            continue;
+          }
+        }
+      }
+      await Promise.all(Array.from({ length: 8 }, () => worker()));
+      return liigaStatsTable(skaters, goalies, `${season - 1}-${String(season).slice(2)}`);
+    });
+    return loaded.value;
   }
 
   return {
@@ -520,10 +564,12 @@ export function createLiigaAdapter(deps: {
       const season = Number(parts[1]);
       const id = parts.slice(2).join(':') || parts[parts.length - 1];
       const safeSeason = Number.isFinite(season) && season > 2000 ? season : seasonOf();
-      const loaded = await deps.cache.getOrLoad(`liiga:game:${safeSeason}:${id}`, () => 15_000, async () => {
+      const loaded = await deps.cache.getOrLoad(`liiga:game:${safeSeason}:${id}`, (match) => (match.status === 'finished' ? 10 * 60_000 : 15_000), async () => {
         const detailPayload = await deps.fetchJson(liigaGameUrl(safeSeason, id));
         const fetchedAt = now().toISOString();
-        const detail = parseLiigaDetailPayload(detailPayload, fetchedAt);
+        const parsed = parseLiigaDetailPayload(detailPayload, fetchedAt);
+        const boxscore = parseLiigaBoxscore(detailPayload, parsed);
+        const detail: Match = boxscore ? { ...parsed, boxscore } : parsed;
         const game = unwrapGame(detailPayload);
         rememberTeam(deps.logos, game?.homeTeam);
         rememberTeam(deps.logos, game?.awayTeam);
@@ -542,6 +588,7 @@ export function createLiigaAdapter(deps: {
         const goals = dailyGoals.length ? dailyGoals : (detail.events ?? []).filter((event) => event.type === 'goal');
         return {
           ...detail,
+          boxscore: boxscore && daily.status !== detail.status ? parseLiigaBoxscore(detailPayload, daily) : detail.boxscore,
           status: daily.status,
           home: daily.home,
           away: daily.away,
@@ -568,10 +615,20 @@ export function createLiigaAdapter(deps: {
     },
     async getLeaders() {
       const season = seasonOf();
-      const loaded = await deps.cache.getOrLoad(`liiga:leaders:${season}`, () => 5 * 60_000, async () =>
-        parseLiigaLeaders(await deps.fetchJson(liigaSummedStatsUrl(season))),
-      );
+      const loaded = await deps.cache.getOrLoad(`liiga:leaders:${season}`, () => 5 * 60_000, async () => {
+        const board = parseLiigaLeaders(await deps.fetchJson(liigaSummedStatsUrl(season)));
+        try {
+          const table = await loadStatsTable(season);
+          const goalieBoard = liigaGoalieLeaders(table.goalies);
+          return { ...board, goalies: goalieBoard, goalieNote: goalieBoard.length ? null : board.goalieNote };
+        } catch {
+          return board;
+        }
+      });
       return loaded.value;
+    },
+    async getStatsTable(season?: string) {
+      return loadStatsTable(liigaSeasonYear(season, now()));
     },
     async getTeamProfile(teamId: string, season?: string) {
       const slug = teamId.split(':').slice(1).join(':');
@@ -589,6 +646,12 @@ export function createLiigaAdapter(deps: {
           deps.fetchJson(liigaTeamHistoryUrl(slug)),
         ]);
         const roster = parseLiigaRoster(players, stats, slug);
+        const table = await loadStatsTable(year).catch(() => undefined);
+        for (const player of roster.players) {
+          if (player.group !== 'goalie') continue;
+          const line = table?.goalies.find((row) => row.playerId === player.id);
+          if (line) player.stats = goalieStatLine(line);
+        }
         for (const photo of roster.photos) deps.logos.remember(`player:liiga:${photo.id}`, photo.url);
         const seasons = parseLiigaTeamSeasons(history, slug);
         return {

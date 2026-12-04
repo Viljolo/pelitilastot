@@ -11,6 +11,8 @@ export const theme = {
   gold: '#E6C15A',
   green: '#3DDC97',
   pill: '#1B2531',
+  rowAlt: '#0D1218',
+  header: '#0F151C',
   danger: '#FF8D84',
 };
 

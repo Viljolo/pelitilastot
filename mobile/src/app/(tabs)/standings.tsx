@@ -4,6 +4,8 @@ import {
   groupNhlStandings,
   overallStandings,
   type LeaderBoard,
+  type SortDir,
+  type StatColumn,
   type StandingRow,
   type Team,
 } from '@tulospalvelu/shared';
@@ -17,6 +19,9 @@ import { useFavorites } from '../../favorites';
 import { playerPath, teamPath } from '../../links';
 import { theme, type as font } from '../../theme';
 import { LoadingBlock, SeasonBar, SectionLabel, StatusBlock, UpdatedLine } from '../../ui/chrome';
+import { useContentWidth } from '../../ui/layout';
+import { TeamBadge } from '../../ui/MatchCard';
+import { StatTable } from '../../ui/StatTable';
 
 type LeaguePick = 'liiga' | 'nhl';
 type NhlView = 'divisions' | 'wildcard' | 'overall';
@@ -28,6 +33,7 @@ export default function StandingsScreen() {
   const [nhlView, setNhlView] = useState<NhlView>('divisions');
   const [mode, setMode] = useState<Mode>('table');
   const favorites = useFavorites();
+  const { max } = useContentWidth();
   const seasons = useQuery({ queryKey: ['seasons', league], queryFn: () => getSeasons(league), staleTime: 6 * 60 * 60_000 });
   const selected = season ?? seasons.data?.seasons.find((item) => item.current)?.id;
   const query = useQuery({
@@ -47,9 +53,9 @@ export default function StandingsScreen() {
   const showTies = rows.some((row) => row.draws != null);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { maxWidth: max }]}
         refreshControl={
           <RefreshControl
             refreshing={query.isRefetching}
@@ -152,6 +158,27 @@ export default function StandingsScreen() {
   );
 }
 
+function standingColumns(showTies: boolean): StatColumn<StandingRow>[] {
+  const num = (pick: (row: StandingRow) => number | null | undefined) => (row: StandingRow) => {
+    const value = pick(row);
+    return value == null ? null : value;
+  };
+  const columns: StatColumn<StandingRow>[] = [
+    { key: 'played', label: 'O', title: 'Ottelut', priority: 0, width: 26, value: num((row) => row.played), format: (row) => String(row.played) },
+    { key: 'wins', label: 'V', title: 'Voitot', priority: 1, width: 26, value: num((row) => row.wins), format: (row) => String(row.wins) },
+    { key: 'losses', label: 'H', title: 'Häviöt', priority: 1, width: 26, ascending: true, value: num((row) => row.losses), format: (row) => String(row.losses) },
+    { key: 'otLosses', label: 'JA', title: 'Jatkoaikahäviöt', priority: 3, width: 26, ascending: true, value: num((row) => row.otLosses ?? 0), format: (row) => String(row.otLosses ?? 0) },
+    { key: 'diff', label: 'ME', title: 'Maaliero', priority: 2, width: 36, value: (row) => row.goalsFor - row.goalsAgainst, format: (row) => formatGoalDifference(row.goalsFor - row.goalsAgainst) },
+    { key: 'goals', label: 'M', title: 'Tehdyt–päästetyt', priority: 4, width: 58, value: (row) => row.goalsFor, format: (row) => `${row.goalsFor}–${row.goalsAgainst}` },
+    { key: 'ppg', label: 'P/O', title: 'Pisteet per ottelu', priority: 5, width: 38, value: (row) => (row.played ? row.points / row.played : null), format: (row) => (row.played ? (row.points / row.played).toFixed(2).replace('.', ',') : '–') },
+    { key: 'points', label: 'P', title: 'Pisteet', priority: 0, width: 30, value: num((row) => row.points), format: (row) => String(row.points) },
+  ];
+  if (showTies) {
+    columns.splice(3, 0, { key: 'draws', label: 'T', title: 'Tasapelit', priority: 3, width: 26, value: num((row) => row.draws ?? 0), format: (row) => String(row.draws ?? 0) });
+  }
+  return columns;
+}
+
 function Table({
   rows,
   teams,
@@ -167,52 +194,54 @@ function Table({
   favorite: (id: string) => boolean;
   onToggle: (id: string) => void;
 }) {
+  const { width } = useContentWidth();
+  const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
+  const columns = standingColumns(showTies);
+  const placeOf = new Map(rows.map((row, index) => [row.teamId, place(row, index)]));
+  const column = sort ? columns.find((item) => item.key === sort.key) : undefined;
+  const ordered = column && sort
+    ? [...rows].sort((a, b) => {
+        const diff = (column.value(a) ?? -Infinity) - (column.value(b) ?? -Infinity);
+        return (sort.dir === 'asc' ? diff : -diff) || (placeOf.get(a.teamId) ?? 0) - (placeOf.get(b.teamId) ?? 0);
+      })
+    : rows;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View style={styles.table}>
-        <View style={styles.header}>
-          <Text style={[styles.cell, styles.rank]}>#</Text>
-          <Text style={[styles.cell, styles.teamHead]}>Joukkue</Text>
-          <Text style={styles.cell}>O</Text>
-          <Text style={styles.cell}>V</Text>
-          <Text style={styles.cell}>H</Text>
-          {showTies ? <Text style={styles.cell}>T</Text> : null}
-          <Text style={styles.cell}>JA</Text>
-          <Text style={styles.cell}>ME</Text>
-          <Text style={styles.cell}>PST</Text>
-        </View>
-        {rows.map((row, index) => {
-          const team = teams.get(row.teamId);
-          const on = favorite(row.teamId);
-          return (
-            <View key={row.teamId} style={styles.header}>
-              <Text style={[styles.cell, styles.rank, row.zone === 'playoff' && styles.rankIn]}>{place(row, index)}</Text>
-              <Pressable accessibilityRole="button" onPress={() => router.push(teamPath(row.teamId))} style={styles.teamHead}>
-                <Text numberOfLines={1} style={styles.teamName}>
-                  {team?.name ?? row.teamId}
-                </Text>
-              </Pressable>
-              <Text style={styles.cell}>{row.played}</Text>
-              <Text style={styles.cell}>{row.wins}</Text>
-              <Text style={styles.cell}>{row.losses}</Text>
-              {showTies ? <Text style={styles.cell}>{row.draws ?? 0}</Text> : null}
-              <Text style={styles.cell}>{row.otLosses ?? 0}</Text>
-              <Text style={styles.cell}>{formatGoalDifference(formatGoalDifferenceNumber(row))}</Text>
-              <Text style={[styles.cell, styles.points]}>{row.points}</Text>
-              <Pressable accessibilityRole="button" onPress={() => onToggle(row.teamId)}>
-                <Text style={[styles.star, on && styles.starOn]}>{on ? '★' : '☆'}</Text>
-              </Pressable>
-              {row.form ? <Text style={styles.form}>{row.form}</Text> : null}
-            </View>
-          );
-        })}
-      </View>
-    </ScrollView>
+    <StatTable
+      rows={ordered}
+      columns={columns}
+      width={width}
+      nameMin={136}
+      nameLabel="Joukkue"
+      sortKey={sort?.key ?? null}
+      sortDir={sort?.dir}
+      onSort={(key) =>
+        setSort((current) => {
+          const picked = columns.find((item) => item.key === key);
+          if (current?.key === key) return current.dir === (picked?.ascending ? 'asc' : 'desc') ? { key, dir: picked?.ascending ? 'desc' : 'asc' } : null;
+          return { key, dir: picked?.ascending ? 'asc' : 'desc' };
+        })
+      }
+      place={(row) => placeOf.get(row.teamId) ?? ''}
+      rowKey={(row) => row.teamId}
+      onPressRow={(row) => router.push(teamPath(row.teamId))}
+      highlight={(row) => favorite(row.teamId)}
+      pageSize={100}
+      renderName={(row) => {
+        const team = teams.get(row.teamId);
+        const on = favorite(row.teamId);
+        return (
+          <View style={styles.nameRow}>
+            <View style={[styles.zone, row.zone === 'playoff' && styles.zoneIn, row.zone === 'relegation' && styles.zoneOut]} />
+            <TeamBadge team={team} size={24} />
+            <Text numberOfLines={1} style={styles.teamName}>
+              {team?.shortName || team?.name || row.teamId}
+            </Text>
+            {on ? <Text style={styles.starOn}>★</Text> : null}
+          </View>
+        );
+      }}
+    />
   );
-}
-
-function formatGoalDifferenceNumber(row: StandingRow): number {
-  return row.goalsFor - row.goalsAgainst;
 }
 
 function Leaders({
@@ -254,7 +283,7 @@ function Leaders({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
-  content: { paddingHorizontal: 16, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 860, alignSelf: 'center' },
+  content: { paddingHorizontal: 16, paddingBottom: 120, gap: 12, width: '100%', alignSelf: 'center' },
   switch: { flexDirection: 'row', gap: 8 },
   pill: { flex: 1, minHeight: 44, borderRadius: 999, backgroundColor: theme.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   pillOn: { backgroundColor: theme.text },
@@ -262,17 +291,14 @@ const styles = StyleSheet.create({
   pillTextOn: { color: theme.bg },
   group: { gap: 8 },
   division: { color: theme.ice, fontSize: 15, fontWeight: '700', marginTop: 4 },
-  table: { minWidth: 560, gap: 4 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
-  cell: { width: 36, color: theme.muted, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'right' },
-  rank: { width: 28, textAlign: 'left', color: theme.muted },
-  rankIn: { color: theme.gold },
-  teamHead: { width: 160 },
-  teamName: { color: theme.text, fontSize: 15, fontWeight: '700' },
+  teamName: { color: theme.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  zone: { width: 3, height: 22, borderRadius: 2, backgroundColor: 'transparent' },
+  zoneIn: { backgroundColor: theme.gold },
+  zoneOut: { backgroundColor: theme.live },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   points: { color: theme.text, fontSize: 16, fontWeight: '800' },
   star: { color: theme.faint, fontSize: 18, width: 22, textAlign: 'center' },
   starOn: { color: theme.gold },
-  form: { color: theme.faint, fontSize: 12, width: 36 },
   note: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   leader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: theme.line },
   leaderBody: { flex: 1 },
