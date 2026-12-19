@@ -21,7 +21,7 @@ import { getSeasons, getStats, getTeamProfile } from '../../../api';
 import { useFavorites } from '../../../favorites';
 import { matchPath, playerPath } from '../../../links';
 import { theme, type as font } from '../../../theme';
-import { LoadingBlock, SeasonBar, StatusBlock } from '../../../ui/chrome';
+import { BackButton, LoadingBlock, SeasonBar, Segmented, StatusBlock } from '../../../ui/chrome';
 import { useContentWidth } from '../../../ui/layout';
 import { TeamBadge } from '../../../ui/MatchCard';
 import { PlayerName } from '../../../ui/PlayerName';
@@ -54,9 +54,7 @@ export default function TeamScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={[styles.content, { maxWidth: max }]}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-          <Text style={styles.backText}>‹ Takaisin</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         {query.isLoading ? <LoadingBlock label="Haetaan joukkuetta" /> : null}
         {query.isError ? <StatusBlock title="Joukkuetta ei saatu auki" action="Yritä uudelleen" onAction={() => query.refetch()} /> : null}
         {profile ? (
@@ -64,7 +62,7 @@ export default function TeamScreen() {
             <View style={styles.head}>
               <TeamBadge team={profile.team} size={44} />
               <Text style={[font.title, styles.name]}>{profile.team.name}</Text>
-              <Pressable accessibilityRole="button" onPress={() => favorites.toggle(teamId)}>
+              <Pressable accessibilityRole="button" onPress={() => favorites.toggle(teamId)} style={styles.starHit}>
                 <Text style={[styles.star, favorites.has(teamId) && styles.starOn]}>{favorites.has(teamId) ? '★' : '☆'}</Text>
               </Pressable>
             </View>
@@ -94,10 +92,10 @@ export default function TeamScreen() {
             {profile.recent.map((game) => (
               <Pressable key={game.matchId} accessibilityRole="button" onPress={() => router.push(matchPath(game.matchId))} style={styles.game}>
                 <Text style={styles.playerName}>
-                  {game.home ? 'koti' : 'vieras'} · {game.opponent}
+                  {game.home ? 'Kotona' : 'Vieraissa'} · {game.opponent}
                 </Text>
                 <Text style={styles.playerMeta}>
-                  {game.goalsFor ?? ''}-{game.goalsAgainst ?? ''} · {formatHelsinkiTime(game.startUtc)}
+                  {game.goalsFor ?? 0}–{game.goalsAgainst ?? 0} · {formatHelsinkiTime(game.startUtc)}
                 </Text>
               </Pressable>
             ))}
@@ -109,7 +107,7 @@ export default function TeamScreen() {
                 {profile.upcoming.map((game) => (
                   <Pressable key={game.matchId} accessibilityRole="button" onPress={() => router.push(matchPath(game.matchId))} style={styles.game}>
                     <Text style={styles.playerName}>
-                      {game.home ? 'koti' : 'vieras'} · {game.opponent}
+                      {game.home ? 'Kotona' : 'Vieraissa'} · {game.opponent}
                     </Text>
                     <Text style={styles.playerMeta}>{formatHelsinkiTime(game.startUtc)}</Text>
                   </Pressable>
@@ -149,21 +147,17 @@ function Roster({ profile, table, loadingStats }: { profile: TeamProfile; table?
   const sorted = column ? sortStatRows(list, column, sort.dir) : list;
   return (
     <View style={styles.group}>
-      <View style={styles.segment}>
-        {(['skaters', 'goalies'] as const).map((id) => (
-          <Pressable
-            key={id}
-            accessibilityRole="button"
-            onPress={() => {
-              setKind(id);
-              setSort(id === 'skaters' ? { key: 'points', dir: 'desc' } : { key: 'gamesPlayed', dir: 'desc' });
-            }}
-            style={[styles.segmentItem, kind === id && styles.segmentOn]}
-          >
-            <Text style={[styles.segmentText, kind === id && styles.segmentTextOn]}>{id === 'skaters' ? 'Kenttäpelaajat' : 'Maalivahdit'}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented
+        value={kind}
+        onChange={(id) => {
+          setKind(id);
+          setSort(id === 'skaters' ? { key: 'points', dir: 'desc' } : { key: 'gamesPlayed', dir: 'desc' });
+        }}
+        options={[
+          { id: 'skaters', label: 'Kenttäpelaajat' },
+          { id: 'goalies', label: 'Maalivahdit' },
+        ]}
+      />
       {loadingStats ? <Text style={styles.playerMeta}>Haetaan tarkempia tilastoja…</Text> : null}
       <StatTable
         key={kind}
@@ -195,6 +189,7 @@ const styles = StyleSheet.create({
   backText: { color: theme.ice, fontSize: 16, fontWeight: '700' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flex: 1 },
+  starHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   star: { color: theme.faint, fontSize: 28 },
   starOn: { color: theme.gold },
   meta: { color: theme.muted, fontSize: 15, lineHeight: 22 },

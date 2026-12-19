@@ -17,7 +17,7 @@ export function PlayerName({ name, nationality, sub }: { name: string; nationali
     <View>
       <View style={styles.line}>
         <Flag code={nationality} />
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={2}>
           {name}
         </Text>
       </View>

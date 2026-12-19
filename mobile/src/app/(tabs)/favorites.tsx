@@ -5,15 +5,29 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMatches, getTeams } from '../../api';
-import { teamPath } from '../../links';
+import { matchPath, teamPath } from '../../links';
 import { useFavorites } from '../../favorites';
-import { theme, type as font } from '../../theme';
-import { LoadingBlock, StatusBlock } from '../../ui/chrome';
+import { hit, theme } from '../../theme';
+import { LoadingBlock, ScreenHeader, StatusBlock } from '../../ui/chrome';
+import { TeamBadge } from '../../ui/MatchCard';
 
 function gamesFor(teamId: string, matches: Match[]) {
   return matches
     .filter((match) => match.home.teamId === teamId || match.away.teamId === teamId)
     .sort((a, b) => a.startUtc.localeCompare(b.startUtc));
+}
+
+function opponentName(match: Match, teamId: string): string {
+  const opponent = match.home.teamId === teamId ? match.awayTeam : match.homeTeam;
+  return opponent?.shortName || opponent?.name || 'Vastustaja';
+}
+
+function scoreLine(match: Match, teamId: string): string {
+  const home = match.home.teamId === teamId;
+  const own = home ? match.home.score : match.away.score;
+  const opp = home ? match.away.score : match.home.score;
+  if (own == null || opp == null) return formatHelsinkiTime(match.startUtc);
+  return `${own}–${opp}`;
 }
 
 export default function FavoritesScreen() {
@@ -39,8 +53,7 @@ export default function FavoritesScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={font.title}>Suosikit</Text>
-        <Text style={styles.lead}>Joukkueet pysyvät tässä laitteessa. Ei tiliä, ei pilveä.</Text>
+        <ScreenHeader title="Suosikit" />
         <TextInput
           value={search}
           onChangeText={setSearch}
@@ -60,7 +73,10 @@ export default function FavoritesScreen() {
               const on = favorites.has(team.id);
               return (
                 <Pressable key={team.id} onPress={() => favorites.toggle(team.id)} style={styles.result}>
-                  <Text style={styles.resultName}>{team.name}</Text>
+                  <TeamBadge team={team} size={28} />
+                  <Text style={styles.resultName} numberOfLines={1}>
+                    {team.shortName || team.name}
+                  </Text>
                   <Text style={[styles.star, on && styles.starOn]}>{on ? '★' : 'Lisää'}</Text>
                 </Pressable>
               );
@@ -79,19 +95,34 @@ export default function FavoritesScreen() {
             return (
               <View key={team.id} style={styles.card}>
                 <View style={styles.cardHead}>
-                  <Pressable accessibilityRole="button" onPress={() => router.push(teamPath(team.id))} style={styles.team}>
-                    <Text style={styles.team}>{team.name}</Text>
+                  <Pressable accessibilityRole="button" onPress={() => router.push(teamPath(team.id))} style={styles.teamBtn}>
+                    <TeamBadge team={team} size={32} />
+                    <Text style={styles.team} numberOfLines={1}>
+                      {team.shortName || team.name}
+                    </Text>
                   </Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => favorites.toggle(team.id)}>
+                  <Pressable accessibilityRole="button" onPress={() => favorites.toggle(team.id)} style={styles.removeBtn}>
                     <Text style={styles.remove}>Poista</Text>
                   </Pressable>
                 </View>
-                <Text style={styles.line}>
-                  Seuraava: {next ? `${next.awayTeam?.shortName ?? next.awayTeam?.name} vastaan ${next.homeTeam?.shortName ?? next.homeTeam?.name}, ${formatHelsinkiTime(next.startUtc)}` : 'ei kolmen päivän sisällä'}
-                </Text>
-                <Text style={styles.line}>
-                  Viimeisin: {last && last !== next ? `${last.away.score ?? ''}-${last.home.score ?? ''}, ${formatHelsinkiTime(last.startUtc)}` : 'ei kolmen päivän sisällä'}
-                </Text>
+                {next ? (
+                  <Pressable accessibilityRole="button" onPress={() => router.push(matchPath(next.id))} style={styles.game}>
+                    <Text style={styles.gameLabel}>Seuraava</Text>
+                    <Text style={styles.gameBody} numberOfLines={1}>
+                      {opponentName(next, team.id)} · {next.status === 'live' ? 'käynnissä' : formatHelsinkiTime(next.startUtc)}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text style={styles.line}>Ei ottelua kolmen päivän sisällä</Text>
+                )}
+                {last && last !== next ? (
+                  <Pressable accessibilityRole="button" onPress={() => router.push(matchPath(last.id))} style={styles.game}>
+                    <Text style={styles.gameLabel}>Viimeisin</Text>
+                    <Text style={styles.gameBody} numberOfLines={1}>
+                      {opponentName(last, team.id)} · {scoreLine(last, team.id)}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             );
           })}
@@ -103,34 +134,38 @@ export default function FavoritesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
-  content: { paddingHorizontal: 16, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  lead: { color: theme.muted, fontSize: 15, lineHeight: 22, marginTop: -4 },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
   input: {
+    minHeight: hit,
     backgroundColor: theme.card,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: theme.line,
     color: theme.text,
     fontSize: 16,
     paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   group: { gap: 8 },
   result: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
+    minHeight: hit,
     backgroundColor: theme.card,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   resultName: { color: theme.text, fontSize: 16, fontWeight: '700', flex: 1 },
   star: { color: theme.ice, fontSize: 14, fontWeight: '700' },
   starOn: { color: theme.gold, fontSize: 18 },
-  card: { backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.line, padding: 14, gap: 6 },
+  card: { backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.line, padding: 12, gap: 8 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  team: { color: theme.text, fontSize: 18, fontWeight: '700', flex: 1 },
+  teamBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minHeight: hit, minWidth: 0 },
+  team: { color: theme.text, fontSize: 17, fontWeight: '700', flex: 1 },
+  removeBtn: { minHeight: hit, justifyContent: 'center', paddingHorizontal: 4 },
   remove: { color: theme.muted, fontSize: 14, fontWeight: '700' },
+  game: { minHeight: 40, justifyContent: 'center', gap: 2 },
+  gameLabel: { color: theme.faint, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  gameBody: { color: theme.text, fontSize: 15, fontWeight: '600' },
   line: { color: theme.muted, fontSize: 14, lineHeight: 20 },
 });

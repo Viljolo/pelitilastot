@@ -17,8 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLeaders, getSeasons, getStandings } from '../../api';
 import { useFavorites } from '../../favorites';
 import { playerPath, teamPath } from '../../links';
-import { theme, type as font } from '../../theme';
-import { LoadingBlock, SeasonBar, SectionLabel, StatusBlock, UpdatedLine } from '../../ui/chrome';
+import { theme } from '../../theme';
+import { LoadingBlock, ScreenHeader, SeasonBar, SectionLabel, Segmented, StatusBlock, UpdatedLine } from '../../ui/chrome';
 import { useContentWidth } from '../../ui/layout';
 import { TeamBadge } from '../../ui/MatchCard';
 import { StatTable } from '../../ui/StatTable';
@@ -66,41 +66,42 @@ export default function StandingsScreen() {
           />
         }
       >
-        <Text style={font.title}>Sarjataulukot</Text>
-        <View style={styles.switch}>
-          {(['liiga', 'nhl'] as LeaguePick[]).map((id) => (
-            <Pressable
-              key={id}
-              onPress={() => {
-                setLeague(id);
-                setSeason(undefined);
-                setMode('table');
-              }}
-              style={[styles.pill, league === id && styles.pillOn]}
-            >
-              <Text style={[styles.pillText, league === id && styles.pillTextOn]}>{id === 'liiga' ? 'Liiga' : 'NHL'}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.switch}>
-          <Pressable onPress={() => setMode('table')} style={[styles.pill, mode === 'table' && styles.pillOn]}>
-            <Text style={[styles.pillText, mode === 'table' && styles.pillTextOn]}>Taulukko</Text>
-          </Pressable>
-          <Pressable onPress={() => setMode('leaders')} style={[styles.pill, mode === 'leaders' && styles.pillOn]}>
-            <Text style={[styles.pillText, mode === 'leaders' && styles.pillTextOn]}>Pistepörssi</Text>
-          </Pressable>
+        <ScreenHeader title="Sarjataulukot" />
+        <Segmented
+          value={league}
+          onChange={(id) => {
+            setLeague(id);
+            setSeason(undefined);
+            setMode('table');
+          }}
+          options={[
+            { id: 'liiga', label: 'Liiga' },
+            { id: 'nhl', label: 'NHL' },
+          ]}
+        />
+        <View style={styles.modeRow}>
+          <View style={styles.modeGrow}>
+            <Segmented
+              value={mode}
+              onChange={setMode}
+              options={[
+                { id: 'table', label: 'Taulukko' },
+                { id: 'leaders', label: 'Pistepörssi' },
+              ]}
+            />
+          </View>
         </View>
         <SeasonBar seasons={seasons.data?.seasons ?? []} value={selected ?? ''} onChange={setSeason} />
         {mode === 'table' && league === 'nhl' && !flat ? (
-          <View style={styles.switch}>
-            {(['divisions', 'wildcard', 'overall'] as NhlView[]).map((id) => (
-              <Pressable key={id} onPress={() => setNhlView(id)} style={[styles.pill, nhlView === id && styles.pillOn]}>
-                <Text style={[styles.pillText, nhlView === id && styles.pillTextOn]}>
-                  {id === 'divisions' ? 'Divisioonat' : id === 'wildcard' ? 'Wild card' : 'Koko liiga'}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <Segmented
+            value={nhlView}
+            onChange={setNhlView}
+            options={[
+              { id: 'divisions', label: 'Divisioonat' },
+              { id: 'wildcard', label: 'Wild card' },
+              { id: 'overall', label: 'Koko liiga' },
+            ]}
+          />
         ) : null}
         <UpdatedLine fetchedAt={query.data?.fetchedAt} stale={query.data?.stale} />
         {query.isLoading || seasons.isLoading ? <LoadingBlock label="Haetaan sarjataulukkoa" /> : null}
@@ -115,7 +116,6 @@ export default function StandingsScreen() {
             showTies={showTies}
             place={(row, index) => (nhlView === 'overall' ? index + 1 : row.rank || index + 1)}
             favorite={favorites.has}
-            onToggle={favorites.toggle}
           />
         ) : null}
         {mode === 'table' && league === 'nhl' && !flat && nhlView === 'divisions'
@@ -131,7 +131,6 @@ export default function StandingsScreen() {
                       showTies={showTies}
                       place={(row) => row.divisionSequence || row.rank}
                       favorite={favorites.has}
-                      onToggle={favorites.toggle}
                     />
                   </View>
                 ))}
@@ -148,7 +147,6 @@ export default function StandingsScreen() {
                   showTies={showTies}
                   place={(row) => row.wildcardSequence || row.rank}
                   favorite={favorites.has}
-                  onToggle={favorites.toggle}
                 />
               </View>
             ))
@@ -169,7 +167,7 @@ function standingColumns(showTies: boolean): StatColumn<StandingRow>[] {
     { key: 'losses', label: 'H', title: 'Häviöt', priority: 1, width: 26, ascending: true, value: num((row) => row.losses), format: (row) => String(row.losses) },
     { key: 'otLosses', label: 'JA', title: 'Jatkoaikahäviöt', priority: 3, width: 26, ascending: true, value: num((row) => row.otLosses ?? 0), format: (row) => String(row.otLosses ?? 0) },
     { key: 'diff', label: 'ME', title: 'Maaliero', priority: 2, width: 36, value: (row) => row.goalsFor - row.goalsAgainst, format: (row) => formatGoalDifference(row.goalsFor - row.goalsAgainst) },
-    { key: 'goals', label: 'M', title: 'Tehdyt–päästetyt', priority: 4, width: 58, value: (row) => row.goalsFor, format: (row) => `${row.goalsFor}–${row.goalsAgainst}` },
+    { key: 'goals', label: 'M', title: 'Tehdyt ja päästetyt', priority: 4, width: 58, value: (row) => row.goalsFor, format: (row) => `${row.goalsFor}–${row.goalsAgainst}` },
     { key: 'ppg', label: 'P/O', title: 'Pisteet per ottelu', priority: 5, width: 38, value: (row) => (row.played ? row.points / row.played : null), format: (row) => (row.played ? (row.points / row.played).toFixed(2).replace('.', ',') : '–') },
     { key: 'points', label: 'P', title: 'Pisteet', priority: 0, width: 30, value: num((row) => row.points), format: (row) => String(row.points) },
   ];
@@ -185,14 +183,12 @@ function Table({
   showTies,
   place,
   favorite,
-  onToggle,
 }: {
   rows: StandingRow[];
   teams: Map<string, Team>;
   showTies: boolean;
   place: (row: StandingRow, index: number) => number;
   favorite: (id: string) => boolean;
-  onToggle: (id: string) => void;
 }) {
   const { width } = useContentWidth();
   const [sort, setSort] = useState<{ key: string; dir: SortDir } | null>(null);
@@ -232,7 +228,7 @@ function Table({
         return (
           <View style={styles.nameRow}>
             <View style={[styles.zone, row.zone === 'playoff' && styles.zoneIn, row.zone === 'relegation' && styles.zoneOut]} />
-            <TeamBadge team={team} size={24} />
+            <TeamBadge team={team} size={22} />
             <Text numberOfLines={1} style={styles.teamName}>
               {team?.shortName || team?.name || row.teamId}
             </Text>
@@ -269,8 +265,12 @@ function Leaders({
             <Pressable key={row.playerId} accessibilityRole="button" onPress={() => router.push(playerPath(row.playerId))} style={styles.leader}>
               <Text style={styles.rankText}>{index + 1}</Text>
               <View style={styles.leaderBody}>
-                <Text style={styles.teamName}>{row.name}</Text>
-                <Text style={styles.note}>{row.teamName}</Text>
+                <Text style={styles.teamName} numberOfLines={1}>
+                  {row.name}
+                </Text>
+                <Text style={styles.note} numberOfLines={1}>
+                  {row.teamName}
+                </Text>
               </View>
               <Text style={styles.points}>{row.valueText || formatPlusMinus(row.value) || row.value}</Text>
             </Pressable>
@@ -283,24 +283,20 @@ function Leaders({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
-  content: { paddingHorizontal: 16, paddingBottom: 120, gap: 12, width: '100%', alignSelf: 'center' },
-  switch: { flexDirection: 'row', gap: 8 },
-  pill: { flex: 1, minHeight: 44, borderRadius: 999, backgroundColor: theme.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  pillOn: { backgroundColor: theme.text },
-  pillText: { color: theme.muted, fontSize: 14, fontWeight: '700' },
-  pillTextOn: { color: theme.bg },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 12, width: '100%', alignSelf: 'center' },
+  modeRow: { flexDirection: 'row', gap: 8 },
+  modeGrow: { flex: 1 },
   group: { gap: 8 },
-  division: { color: theme.ice, fontSize: 15, fontWeight: '700', marginTop: 4 },
+  division: { color: theme.ice, fontSize: 14, fontWeight: '700', marginTop: 2 },
   teamName: { color: theme.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },
   zone: { width: 3, height: 22, borderRadius: 2, backgroundColor: 'transparent' },
   zoneIn: { backgroundColor: theme.gold },
   zoneOut: { backgroundColor: theme.live },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  points: { color: theme.text, fontSize: 16, fontWeight: '800' },
-  star: { color: theme.faint, fontSize: 18, width: 22, textAlign: 'center' },
-  starOn: { color: theme.gold },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  points: { color: theme.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  starOn: { color: theme.gold, fontSize: 14 },
   note: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  leader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.card, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: theme.line },
-  leaderBody: { flex: 1 },
-  rankText: { width: 24, color: theme.muted, fontWeight: '800' },
+  leader: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, backgroundColor: theme.card, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: theme.line },
+  leaderBody: { flex: 1, minWidth: 0 },
+  rankText: { width: 24, color: theme.muted, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

@@ -1,4 +1,4 @@
-import { addCalendarDays, formatCountdown, formatHelsinkiTime, helsinkiYmd, type Match } from '@tulospalvelu/shared';
+import { addCalendarDays, formatCountdown, helsinkiYmd, type Match } from '@tulospalvelu/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -6,13 +6,13 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLive, getMatches } from '../../api';
 import { useFavorites } from '../../favorites';
-import { theme, type as font } from '../../theme';
-import { LoadingBlock, StatusBlock, UpdatedLine } from '../../ui/chrome';
+import { matchPath } from '../../links';
+import { theme } from '../../theme';
+import { LoadingBlock, ScreenHeader, StatusBlock, UpdatedLine } from '../../ui/chrome';
 import { MatchCard } from '../../ui/MatchCard';
 
 function openMatch(match: Match) {
-  const key = match.id.split(':').slice(1).join(':');
-  router.push(`/game/${match.leagueId}/${encodeURIComponent(key)}`);
+  router.push(matchPath(match.id));
 }
 
 export default function LiveScreen() {
@@ -47,8 +47,7 @@ export default function LiveScreen() {
             void query.refetch();
           }} tintColor={theme.ice} />}
       >
-        <Text style={font.title}>Live</Text>
-        <Text style={styles.lead}>Käynnissä olevat ottelut. Lista päivittyy itse.</Text>
+        <ScreenHeader title="Live" />
         <UpdatedLine fetchedAt={query.data?.fetchedAt} stale={query.data?.stale} />
         {query.isLoading ? <LoadingBlock label="Haetaan live-otteluita" /> : null}
         {query.isError ? (
@@ -64,13 +63,13 @@ export default function LiveScreen() {
             <Text style={styles.emptyTitle}>Ei live-otteluita</Text>
             {next ? (
               <>
-                <Text style={styles.emptyBody}>
-                  Seuraava ottelu alkaa {formatCountdown(next.startUtc, now)}.
-                </Text>
-                <Text style={styles.nextTeams}>
-                  {next.awayTeam?.name} vastaan {next.homeTeam?.name}
-                </Text>
-                <Text style={styles.nextTime}>{formatHelsinkiTime(next.startUtc)}</Text>
+                <Text style={styles.emptyBody}>Seuraava ottelu alkaa {formatCountdown(next.startUtc, now)}.</Text>
+                <MatchCard
+                  match={next}
+                  favorite={favorites.has}
+                  onToggle={favorites.toggle}
+                  onPress={() => openMatch(next)}
+                />
               </>
             ) : (
               <Text style={styles.emptyBody}>Seuraavaa ottelua ei ole näköpiirissä.</Text>
@@ -95,19 +94,16 @@ export default function LiveScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
-  content: { paddingHorizontal: 16, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  lead: { color: theme.muted, fontSize: 15, marginTop: -4 },
-  list: { gap: 10 },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  list: { gap: 8 },
   empty: {
     backgroundColor: theme.card,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: theme.line,
-    padding: 18,
-    gap: 8,
+    padding: 16,
+    gap: 10,
   },
   emptyTitle: { color: theme.text, fontSize: 18, fontWeight: '700' },
   emptyBody: { color: theme.muted, fontSize: 15, lineHeight: 22 },
-  nextTeams: { color: theme.text, fontSize: 16, fontWeight: '700' },
-  nextTime: { color: theme.ice, fontSize: 15, fontWeight: '700' },
 });
