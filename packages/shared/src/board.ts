@@ -45,7 +45,8 @@ export function scheduleSections(matches: Match[], favoriteIds: Iterable<string>
   const favorites = new Set(favoriteIds);
   const live = filtered.filter(isLiveMatch);
   const rest = filtered.filter((match) => !isLiveMatch(match));
-  const pinned = filtered.filter((match) => involvesFavorite(match, favorites));
+  const pinned = rest.filter((match) => involvesFavorite(match, favorites));
+  const pinnedIds = new Set(pinned.map((match) => match.id));
   const leagueIds: LeagueId[] = league === 'all' ? ['liiga', 'nhl'] : [league];
   return {
     live,
@@ -54,7 +55,7 @@ export function scheduleSections(matches: Match[], favoriteIds: Iterable<string>
       .map((leagueId) => ({
         leagueId,
         name: LEAGUES[leagueId].name,
-        matches: rest.filter((match) => match.leagueId === leagueId),
+        matches: rest.filter((match) => match.leagueId === leagueId && !pinnedIds.has(match.id)),
       }))
       .filter((group) => group.matches.length > 0),
   };

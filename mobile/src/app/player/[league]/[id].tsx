@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPlayer, photoUri } from '../../../api';
 import { teamPath } from '../../../links';
 import { theme, type as font } from '../../../theme';
-import { LoadingBlock, StatusBlock } from '../../../ui/chrome';
+import { BackButton, LoadingBlock, StatusBlock } from '../../../ui/chrome';
 import { StatGrid } from '../../../ui/stats';
 
 export default function PlayerScreen() {
@@ -22,9 +22,7 @@ export default function PlayerScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-          <Text style={styles.backText}>Takaisin</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         {query.isLoading ? <LoadingBlock label="Haetaan pelaajaa" /> : null}
         {query.isError ? <StatusBlock title="Pelaajaa ei saatu auki" action="Yritä uudelleen" onAction={() => query.refetch()} /> : null}
         {player ? <PlayerBody player={player} /> : null}

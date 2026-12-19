@@ -6,7 +6,7 @@ Sovellus ei aseta evästeitä eikä kutsu kolmansia osapuolia. Logot ja pelaajak
 
 ## Ottelut
 
-Oletuspäivä on kuluva päivä aikavyöhykkeellä Europe/Helsinki, myös UTC-vuorokauden yli. Käyttäjä siirtyy edelliseen ja seuraavaan päivään sekä valitsee päivän seitsemän päivän nauhasta tai päivämääräkentästä. Sarjasuodatin on Kaikki, Liiga tai NHL.
+Oletuspäivä on kuluva päivä aikavyöhykkeellä Europe/Helsinki, myös UTC-vuorokauden yli. Päivä valitaan yhdellä seitsemän päivän nauhalla. Valitun päivän napautus avaa kalenterin, josta voi siirtyä kauemmas. Sarjasuodatin on Kaikki, Liiga tai NHL.
 
 Jokainen ottelukortti näyttää tilanteen ilman lisänapautusta: maalit, kellon tai erän, ja tilan (LIVE, erätauko, päättynyt, Helsingin alkamisaika, siirretty, peruttu). Käynnissä olevat ottelut ovat oma osionsa. Näkymä päivittyy 15 sekunnin välein, kun valittu päivä on tänään tai listalla on käynnissä oleva ottelu. Muina päivinä automaattista päivitystä ei ole.
 

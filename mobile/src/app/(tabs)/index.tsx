@@ -14,8 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMatches } from '../../api';
 import { useFavorites } from '../../favorites';
 import { matchPath } from '../../links';
-import { theme, type as font } from '../../theme';
-import { DateSwitch, FilterChip, LeagueFilter, LoadingBlock, SectionLabel, StatusBlock, UpdatedLine, WarningLine } from '../../ui/chrome';
+import { theme } from '../../theme';
+import { DateSwitch, LeagueFilter, LoadingBlock, ScreenHeader, SectionLabel, StatusBlock, UpdatedLine, WarningLine } from '../../ui/chrome';
 import { MatchCard } from '../../ui/MatchCard';
 
 function openMatch(match: Match) {
@@ -26,7 +26,6 @@ export default function MatchesScreen() {
   const today = defaultScheduleDate();
   const [date, setDate] = useState(today);
   const [league, setLeague] = useState<LeagueFilterId>('all');
-  const [liveOnly, setLiveOnly] = useState(false);
   const favorites = useFavorites();
   const query = useQuery({
     queryKey: ['matches', date],
@@ -38,8 +37,7 @@ export default function MatchesScreen() {
     () => scheduleSections(query.data?.matches ?? [], favorites.list, league),
     [favorites.list, league, query.data?.matches],
   );
-  const visibleLive = liveOnly ? sections.live : sections.live;
-  const showRest = !liveOnly;
+  const empty = !query.isLoading && !query.isError && sections.live.length + sections.favorites.length + sections.leagues.length === 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -55,13 +53,12 @@ export default function MatchesScreen() {
           />
         }
       >
-        <Text style={font.title}>Tulostaulu</Text>
+        <ScreenHeader title="Tulostaulu" action={date !== today ? 'Tänään' : undefined} onAction={date !== today ? () => setDate(today) : undefined} />
         <Text testID="selected-date" style={styles.date}>
           {formatFinnishDate(date)}
         </Text>
         <DateSwitch value={date} today={today} onChange={setDate} />
         <LeagueFilter value={league} onChange={setLeague} />
-        <FilterChip on={liveOnly} onPress={() => setLiveOnly((value) => !value)} />
         <UpdatedLine fetchedAt={query.data?.fetchedAt} stale={query.data?.stale} />
         <WarningLine warnings={query.data?.warnings} />
 
@@ -69,22 +66,17 @@ export default function MatchesScreen() {
         {query.isError ? (
           <StatusBlock
             title="Tuloksia ei saatu juuri nyt"
-            body="Yhteys omaan tulospalveluun katkesi. Yritä uudelleen."
+            body="Yhteys tulospalveluun katkesi. Yritä uudelleen."
             action="Yritä uudelleen"
             onAction={() => query.refetch()}
           />
         ) : null}
-        {!query.isLoading && !query.isError && visibleLive.length === 0 && (liveOnly || sections.leagues.length + sections.favorites.length === 0) ? (
-          <StatusBlock
-            title={liveOnly ? 'Ei live-otteluita' : 'Ei otteluita tänä päivänä'}
-            body={liveOnly ? 'Ota suodatin pois, niin näet koko päivän.' : 'Valitse toinen päivä tai sarja.'}
-          />
-        ) : null}
+        {empty ? <StatusBlock title="Ei otteluita tänä päivänä" body="Valitse toinen päivä tai sarja." /> : null}
 
-        {visibleLive.length > 0 ? (
+        {sections.live.length > 0 ? (
           <View testID="live-section" style={styles.group}>
             <Text style={styles.liveLabel}>Käynnissä</Text>
-            {visibleLive.map((match) => (
+            {sections.live.map((match) => (
               <MatchCard
                 key={`live-${match.id}`}
                 match={match}
@@ -96,7 +88,7 @@ export default function MatchesScreen() {
           </View>
         ) : null}
 
-        {showRest && sections.favorites.length > 0 ? (
+        {sections.favorites.length > 0 ? (
           <View style={styles.group}>
             <SectionLabel>Suosikit</SectionLabel>
             {sections.favorites.map((match) => (
@@ -111,22 +103,20 @@ export default function MatchesScreen() {
           </View>
         ) : null}
 
-        {showRest
-          ? sections.leagues.map((group) => (
-              <View key={group.leagueId} style={styles.group}>
-                <SectionLabel>{group.name}</SectionLabel>
-                {group.matches.map((match) => (
-                  <MatchCard
-                    key={match.id}
-                    match={match}
-                    favorite={favorites.has}
-                    onToggle={favorites.toggle}
-                    onPress={() => openMatch(match)}
-                  />
-                ))}
-              </View>
-            ))
-          : null}
+        {sections.leagues.map((group) => (
+          <View key={group.leagueId} style={styles.group}>
+            <SectionLabel>{group.name}</SectionLabel>
+            {group.matches.map((match) => (
+              <MatchCard
+                key={match.id}
+                match={match}
+                favorite={favorites.has}
+                onToggle={favorites.toggle}
+                onPress={() => openMatch(match)}
+              />
+            ))}
+          </View>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );
@@ -134,8 +124,8 @@ export default function MatchesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
-  content: { paddingHorizontal: 16, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  date: { color: theme.muted, fontSize: 16, marginTop: -4 },
-  group: { gap: 10 },
-  liveLabel: { color: theme.live, fontSize: 13, fontWeight: '800', letterSpacing: 1.1, textTransform: 'uppercase', marginTop: 8 },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 120, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  date: { color: theme.muted, fontSize: 15, fontWeight: '600', marginTop: -8 },
+  group: { gap: 8 },
+  liveLabel: { color: theme.live, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 4 },
 });

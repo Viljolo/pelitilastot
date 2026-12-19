@@ -232,8 +232,8 @@ describe('schedule board', () => {
     expect(matchCardView(later).clock).toMatch(/\d{1,2}\.\d{2}/);
     const sections = scheduleSections([live, paused, done, later], ['nhl:home'], 'all');
     expect(sections.live.map((item) => item.id)).toEqual(['live', 'pause']);
-    expect(sections.favorites.map((item) => item.id)).toEqual(['live', 'done']);
-    expect(sections.leagues.find((group) => group.leagueId === 'nhl')?.matches.map((item) => item.id)).toEqual(['done']);
+    expect(sections.favorites.map((item) => item.id)).toEqual(['done']);
+    expect(sections.leagues.flatMap((group) => group.matches.map((item) => item.id))).toEqual(['later']);
     expect(scheduleRefreshMs('2026-12-04', '2026-12-04', [later])).toBe(15_000);
     expect(scheduleRefreshMs('2026-12-01', '2026-12-04', [done])).toBe(false);
     expect(scheduleRefreshMs('2026-12-01', '2026-12-04', [live])).toBe(15_000);

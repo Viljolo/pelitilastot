@@ -46,7 +46,7 @@ export function SelectButton({
           {label}
         </Text>
         <Text style={styles.buttonValue} numberOfLines={1}>
-          {shown} ▾
+          {shown}
         </Text>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>

@@ -34,8 +34,8 @@ import {
 } from "../../api";
 import { useFavorites } from "../../favorites";
 import { matchPath, playerPath } from "../../links";
-import { theme, type as font } from "../../theme";
-import { LoadingBlock, StatusBlock, UpdatedLine } from "../../ui/chrome";
+import { theme } from "../../theme";
+import { LoadingBlock, ScreenHeader, Segmented, StatusBlock, UpdatedLine } from "../../ui/chrome";
 import { useContentWidth } from "../../ui/layout";
 import { MatchCard } from "../../ui/MatchCard";
 import { PlayerName } from "../../ui/PlayerName";
@@ -51,41 +51,6 @@ const DEFAULT_SORT: Record<Kind, { key: string; dir: SortDir }> = {
   goalies: { key: "savePct", dir: "desc" },
 };
 
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: { id: T; label: string }[];
-  onChange: (id: T) => void;
-}) {
-  return (
-    <View style={styles.segment}>
-      {options.map((option) => {
-        const on = option.id === value;
-        return (
-          <Pressable
-            key={option.id}
-            testID={`segment-${option.id}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            onPress={() => onChange(option.id)}
-            style={[styles.segmentItem, on && styles.segmentOn]}
-          >
-            <Text
-              style={[styles.segmentText, on && styles.segmentTextOn]}
-              numberOfLines={1}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 export default function StatsScreen() {
   const { width, max, landscape } = useContentWidth();
   const cell = landscape ? styles.cell : null;
@@ -100,6 +65,7 @@ export default function StatsScreen() {
   const [search, setSearch] = useState("");
   const [qualified, setQualified] = useState(true);
   const [sort, setSort] = useState(DEFAULT_SORT.skaters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const favorites = useFavorites();
 
   const seasons = useQuery({
@@ -220,7 +186,7 @@ export default function StatsScreen() {
           />
         }
       >
-        <Text style={font.title}>Tilastot</Text>
+        <ScreenHeader title="Tilastot" />
         <View style={landscape ? styles.pair : styles.stack}>
           <View style={cell}>
             <Segmented
@@ -304,65 +270,80 @@ export default function StatsScreen() {
                 testID="stats-search"
               />
             </View>
-            <View style={landscape ? styles.pair : styles.stack}>
-              <View style={[styles.row, cell]}>
-                <SelectButton
-                  label="Joukkue"
-                  value={teamId}
-                  allLabel="Kaikki"
-                  options={teams.map((team) => ({
-                    id: team.id,
-                    label: team.label,
-                  }))}
-                  onChange={setTeamId}
-                  testID="filter-team"
-                />
-                <SelectButton
-                  label="Kansallisuus"
-                  value={nationality}
-                  allLabel="Kaikki"
-                  options={nations.map((nation) => ({
-                    id: nation.code,
-                    label: nation.label,
-                    prefix: nation.flag,
-                    hint: String(nation.count),
-                  }))}
-                  onChange={setNationality}
-                  testID="filter-nationality"
-                />
-              </View>
-              <View style={cell}>
-                {kind === "skaters" ? (
-                  <Segmented
-                    value={group}
-                    onChange={setGroup}
-                    options={[
-                      { id: "all", label: "Kaikki" },
-                      { id: "forward", label: "Hyökkääjät" },
-                      { id: "defense", label: "Puolustajat" },
-                    ]}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: filtersOpen }}
+              onPress={() => setFiltersOpen((value) => !value)}
+              style={styles.filterToggle}
+            >
+              <Text style={styles.filterToggleText}>
+                {filtersOpen ? "Piilota suodattimet" : "Suodattimet"}
+                {activeFilters ? ` · ${activeFilters}` : ""}
+              </Text>
+            </Pressable>
+            {filtersOpen ? (
+              <View style={landscape ? styles.pair : styles.stack}>
+                <View style={[styles.row, cell]}>
+                  <SelectButton
+                    label="Joukkue"
+                    value={teamId}
+                    allLabel="Kaikki"
+                    options={teams.map((team) => ({
+                      id: team.id,
+                      label: team.label,
+                    }))}
+                    onChange={setTeamId}
+                    testID="filter-team"
                   />
-                ) : (
-                  <Pressable
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: qualified }}
-                    onPress={() => setQualified((value) => !value)}
-                    style={styles.toggle}
-                  >
-                    <View style={[styles.box, qualified && styles.boxOn]}>
-                      {qualified ? <Text style={styles.boxTick}>✓</Text> : null}
-                    </View>
-                    <Text style={styles.toggleText}>
-                      Vain vakiovahdit (vähintään 30 % otteluista)
-                    </Text>
-                  </Pressable>
-                )}
+                  <SelectButton
+                    label="Kansallisuus"
+                    value={nationality}
+                    allLabel="Kaikki"
+                    options={nations.map((nation) => ({
+                      id: nation.code,
+                      label: nation.label,
+                      prefix: nation.flag,
+                      hint: String(nation.count),
+                    }))}
+                    onChange={setNationality}
+                    testID="filter-nationality"
+                  />
+                </View>
+                <View style={cell}>
+                  {kind === "skaters" ? (
+                    <Segmented
+                      value={group}
+                      onChange={setGroup}
+                      options={[
+                        { id: "all", label: "Kaikki" },
+                        { id: "forward", label: "Hyökkääjät" },
+                        { id: "defense", label: "Puolustajat" },
+                      ]}
+                    />
+                  ) : (
+                    <Pressable
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: qualified }}
+                      onPress={() => setQualified((value) => !value)}
+                      style={styles.toggle}
+                    >
+                      <View style={[styles.box, qualified && styles.boxOn]}>
+                        {qualified ? <Text style={styles.boxTick}>✓</Text> : null}
+                      </View>
+                      <Text style={styles.toggleText}>
+                        Vain vakiovahdit (vähintään 30 % otteluista)
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
-            </View>
+            ) : null}
             <View style={styles.metaRow}>
               <Text style={styles.count}>
-                {rows.length} {kind === "skaters" ? "pelaajaa" : "maalivahtia"}
-                {activeFilters ? ` · ${activeFilters} suodatinta` : ""}
+                {stats.isError
+                  ? ""
+                  : `${rows.length} ${kind === "skaters" ? "pelaajaa" : "maalivahtia"}`}
+                {!stats.isError && activeFilters ? ` · ${activeFilters} suodatinta` : ""}
               </Text>
               {activeFilters ? (
                 <Pressable
@@ -489,6 +470,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
   content: {
     paddingHorizontal: 16,
+    paddingTop: 4,
     paddingBottom: 120,
     gap: 12,
     width: "100%",
@@ -498,24 +480,6 @@ const styles = StyleSheet.create({
   pair: { flexDirection: "row", gap: 12, alignItems: "center" },
   stack: { gap: 12 },
   cell: { flex: 1 },
-  segment: {
-    flexDirection: "row",
-    backgroundColor: theme.pill,
-    borderRadius: 12,
-    padding: 3,
-    gap: 3,
-  },
-  segmentItem: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 6,
-  },
-  segmentOn: { backgroundColor: theme.text },
-  segmentText: { color: theme.muted, fontSize: 14, fontWeight: "700" },
-  segmentTextOn: { color: theme.bg },
   search: {
     minHeight: 44,
     borderRadius: 12,
@@ -549,6 +513,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  filterToggle: { minHeight: 44, justifyContent: "center" },
+  filterToggleText: { color: theme.ice, fontSize: 15, fontWeight: "700" },
   count: { color: theme.faint, fontSize: 13, fontWeight: "600" },
   clear: { color: theme.ice, fontSize: 14, fontWeight: "700" },
   note: { color: theme.muted, fontSize: 13, lineHeight: 19 },

@@ -28,7 +28,7 @@ export default function TabLayout() {
         tabBarIconStyle: { marginBottom: 0 },
         tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.faint,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', marginTop: 1, lineHeight: 12 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 1, lineHeight: 13 },
       }}
     >
       <Tabs.Screen
@@ -36,7 +36,7 @@ export default function TabLayout() {
         options={{
           title: 'Ottelut',
           tabBarButtonTestID: 'tab-ottelut',
-          tabBarIcon: ({ color }) => <Ionicons name="calendar-outline" color={tint(color)} size={20} />,
+          tabBarIcon: ({ color }) => <Ionicons name="calendar-outline" color={tint(color)} size={22} />,
         }}
       />
       <Tabs.Screen
@@ -44,7 +44,7 @@ export default function TabLayout() {
         options={{
           title: 'Live',
           tabBarButtonTestID: 'tab-live',
-          tabBarIcon: ({ color }) => <Ionicons name="radio-outline" color={tint(color)} size={20} />,
+          tabBarIcon: ({ color }) => <Ionicons name="radio-outline" color={tint(color)} size={22} />,
         }}
       />
       <Tabs.Screen
@@ -52,7 +52,7 @@ export default function TabLayout() {
         options={{
           title: 'Sarjat',
           tabBarButtonTestID: 'tab-sarjataulukot',
-          tabBarIcon: ({ color }) => <Ionicons name="podium-outline" color={tint(color)} size={20} />,
+          tabBarIcon: ({ color }) => <Ionicons name="podium-outline" color={tint(color)} size={22} />,
         }}
       />
       <Tabs.Screen
@@ -60,7 +60,7 @@ export default function TabLayout() {
         options={{
           title: 'Tilastot',
           tabBarButtonTestID: 'tab-tilastot',
-          tabBarIcon: ({ color }) => <Ionicons name="stats-chart-outline" color={tint(color)} size={20} />,
+          tabBarIcon: ({ color }) => <Ionicons name="stats-chart-outline" color={tint(color)} size={22} />,
         }}
       />
       <Tabs.Screen
@@ -68,7 +68,7 @@ export default function TabLayout() {
         options={{
           title: 'Suosikit',
           tabBarButtonTestID: 'tab-suosikit',
-          tabBarIcon: ({ color }) => <Ionicons name="star-outline" color={tint(color)} size={20} />,
+          tabBarIcon: ({ color }) => <Ionicons name="star-outline" color={tint(color)} size={22} />,
         }}
       />
     </Tabs>

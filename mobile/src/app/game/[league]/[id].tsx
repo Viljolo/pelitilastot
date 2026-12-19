@@ -24,7 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMatch } from '../../../api';
 import { playerPath, teamPath } from '../../../links';
 import { theme } from '../../../theme';
-import { LoadingBlock, StatusBlock, UpdatedLine } from '../../../ui/chrome';
+import { BackButton, LoadingBlock, Segmented, StatusBlock, UpdatedLine } from '../../../ui/chrome';
 import { useContentWidth } from '../../../ui/layout';
 import { TeamBadge } from '../../../ui/MatchCard';
 import { PlayerName } from '../../../ui/PlayerName';
@@ -59,9 +59,7 @@ export default function GameScreen() {
         contentContainerStyle={[styles.content, { maxWidth: max }]}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={theme.ice} />}
       >
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back} hitSlop={8}>
-          <Text style={styles.backText}>‹ Takaisin</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         {query.isLoading ? <LoadingBlock label="Haetaan ottelua" /> : null}
         {query.isError ? <StatusBlock title="Ottelua ei saatu auki" action="Yritä uudelleen" onAction={() => query.refetch()} /> : null}
         {match ? (
@@ -69,20 +67,14 @@ export default function GameScreen() {
             <Scoreboard match={match} />
             <Summary match={match} />
             {hasBox ? (
-              <View style={styles.segment}>
-                {(['events', 'players'] as Tab[]).map((id) => (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: tab === id }}
-                    onPress={() => setTab(id)}
-                    style={[styles.segmentItem, tab === id && styles.segmentOn]}
-                    testID={`game-tab-${id}`}
-                  >
-                    <Text style={[styles.segmentText, tab === id && styles.segmentTextOn]}>{id === 'events' ? 'Tapahtumat' : 'Pelaajat'}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              <Segmented
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { id: 'events', label: 'Tapahtumat', testID: 'game-tab-events' },
+                  { id: 'players', label: 'Pelaajat', testID: 'game-tab-players' },
+                ]}
+              />
             ) : null}
             {tab === 'players' && hasBox && match.boxscore ? <BoxScoreView match={match} /> : <Events match={match} />}
             <UpdatedLine fetchedAt={query.data?.fetchedAt} stale={query.data?.stale} />
@@ -280,18 +272,14 @@ function BoxScoreView({ match }: { match: Match }) {
   const team: BoxTeam = box[side];
   return (
     <View style={styles.section}>
-      <View style={styles.segment}>
-        {(['away', 'home'] as const).map((id) => {
-          const info = id === 'away' ? match.awayTeam : match.homeTeam;
-          return (
-            <Pressable key={id} accessibilityRole="button" onPress={() => setSide(id)} style={[styles.segmentItem, side === id && styles.segmentOn]}>
-              <Text style={[styles.segmentText, side === id && styles.segmentTextOn]} numberOfLines={1}>
-                {info?.shortName || info?.name || (id === 'away' ? 'Vieras' : 'Koti')}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Segmented
+        value={side}
+        onChange={setSide}
+        options={[
+          { id: 'away', label: match.awayTeam?.shortName || match.awayTeam?.name || 'Vieras' },
+          { id: 'home', label: match.homeTeam?.shortName || match.homeTeam?.name || 'Koti' },
+        ]}
+      />
       {box.partial ? <Text style={styles.note}>Liigan ottelukohtaisista tilastoista saatavilla vain kokoonpano, tehopisteet, +/- ja jäähyt.</Text> : null}
       <TeamBox key={side} team={team} leagueId={match.leagueId} national={Boolean(match.competition)} />
     </View>

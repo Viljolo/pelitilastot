@@ -116,7 +116,7 @@ export function StatTable<Row>({
 const styles = StyleSheet.create({
   table: { borderRadius: 14, borderWidth: 1, borderColor: theme.line, overflow: 'hidden', backgroundColor: theme.card },
   row: { flexDirection: 'row', alignItems: 'center', gap: GAP, minHeight: 44, paddingHorizontal: 6, paddingVertical: 6 },
-  headerRow: { minHeight: 36, backgroundColor: theme.header, borderBottomWidth: 1, borderBottomColor: theme.line },
+  headerRow: { minHeight: 44, backgroundColor: theme.header, borderBottomWidth: 1, borderBottomColor: theme.line },
   alt: { backgroundColor: theme.rowAlt },
   highlight: { backgroundColor: '#1A2332' },
   place: { width: PLACE_W, textAlign: 'center' },
